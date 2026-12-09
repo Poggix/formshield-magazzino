@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261209071650">
+<meta name="fs-version" content="20261209071747">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -365,9 +365,9 @@ $('suonoFile').addEventListener('change',async e=>{const f=e.target.files[0];e.t
   try{await kv('put','suono',f);await caricaSuonoPersonale();cassa()}catch(err){$('suonoMsg').textContent='Non salvato: '+(err?.message||err)}});
 $('suonoReset').addEventListener('click',async()=>{try{await kv('del','suono')}catch(_){}audioCassa.src='suono-ordine.mp3';$('suonoReset').hidden=true;$('suonoMsg').textContent='Suono standard ripristinato.'});
 let audioSbloccato=false;
-document.addEventListener('pointerdown',()=>{if(audioSbloccato)return;audioSbloccato=true;const v=audioCassa.volume;audioCassa.volume=0;audioCassa.play().then(()=>{audioCassa.pause();audioCassa.currentTime=0;audioCassa.volume=v}).catch(()=>{audioCassa.volume=v})},{passive:true});
+document.addEventListener('pointerdown',e=>{if(audioSbloccato||e.target.closest('#reload'))return;audioSbloccato=true;audioCassa.muted=true;audioCassa.play().then(()=>{audioCassa.pause();audioCassa.currentTime=0;audioCassa.muted=false}).catch(()=>{audioCassa.muted=false})},{passive:true});
 function cassa(){
-  try{audioCassa.currentTime=0;audioCassa.volume=1;const p=audioCassa.play();if(p)p.catch(()=>cassaSintetica());return}catch(_){}
+  try{audioCassa.muted=false;audioCassa.currentTime=0;const p=audioCassa.play();if(p)p.catch(()=>cassaSintetica());return}catch(_){}
   cassaSintetica();
 }
 function cassaSintetica(){
