@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261209070320">
+<meta name="fs-version" content="20261209070437">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -350,7 +350,14 @@ if(location.hash==='#ordini')setTimeout(()=>document.querySelector('nav button[d
 let actx=null;
 const sbloccaAudio=()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(_){}};
 document.addEventListener('pointerdown',sbloccaAudio,{once:false,passive:true});
+const audioCassa=new Audio('cassa.mp3');audioCassa.preload='auto';
+let audioSbloccato=false;
+document.addEventListener('pointerdown',()=>{if(audioSbloccato)return;audioSbloccato=true;const v=audioCassa.volume;audioCassa.volume=0;audioCassa.play().then(()=>{audioCassa.pause();audioCassa.currentTime=0;audioCassa.volume=v}).catch(()=>{audioCassa.volume=v})},{passive:true});
 function cassa(){
+  try{audioCassa.currentTime=0;audioCassa.volume=1;const p=audioCassa.play();if(p)p.catch(()=>cassaSintetica());return}catch(_){}
+  cassaSintetica();
+}
+function cassaSintetica(){
   sbloccaAudio();if(!actx)return;const t=actx.currentTime;
   const out=actx.createGain();out.gain.value=.5;out.connect(actx.destination);
   // clic del cassetto
