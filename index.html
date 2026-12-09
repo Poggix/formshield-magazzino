@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
+<meta name="fs-version" content="20261209070320">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -374,6 +375,20 @@ function controllaNuovi(){
   ordiniVisti=ids;
 }
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.tipo==='push')carica()});
+
+// aggiornamento automatico dell'app all'apertura
+const MIA_VERSIONE=document.querySelector('meta[name=fs-version]')?.content||'';
+let ultimoControllo=0;
+async function controllaVersione(){
+  if(Date.now()-ultimoControllo<20000)return;ultimoControllo=Date.now();
+  try{const t=await (await fetch(location.pathname+'?check='+Date.now(),{cache:'no-store'})).text();
+    const v=(t.match(/name="fs-version" content="([^"]+)"/)||[])[1];
+    if(v&&MIA_VERSIONE&&v!==MIA_VERSIONE){try{(await navigator.serviceWorker?.getRegistration())?.update()}catch(_){}location.replace(location.pathname+'?v='+v)}
+  }catch(_){}
+}
+controllaVersione();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)controllaVersione()});
+window.addEventListener('pageshow',e=>{if(e.persisted)controllaVersione()});
 sb.auth.onAuthStateChange((ev,session)=>{ if(session)avvia(); else { $('login').hidden=false; clearInterval(timer); } });
 }
 </script>
