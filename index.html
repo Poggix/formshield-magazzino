@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Magazzino">
+<meta name="theme-color" content="#111111">
+<title>Magazzino FormShield</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-512.png">
+<link rel="icon" href="icon-512.png">
+<meta name="description" content="App da telefono per il magazzino delle cover vergini FormShield: una scorta reale per ogni modello di iPhone, pulsanti più e meno per scaricare una cover stampata o caricare merce arrivata, aggiornata in automatico dagli ordini TikTok, carichi, conteggi e registro movimenti. Somiglia a un'app di inventario tascabile con numeri grandi e una barra di navigazione in basso.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: registro di lavoro, asciutto, da banco di stampa
+   IDEA: la scheda di magazzino in tasca: un numero grande per modello, due pulsanti
+   PICTURE: lista dei 28 modelli con numero e pulsanti − / +
+   COLOUR+TYPE: bianco, nero, vermiglio per il sottoscorta; Sofia Sans Condensed + Instrument Sans
+   LAYOUT: testata con totali, ricerca, lista, barra in basso (Scorte, Carico, Ordini, Storico) */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111,#f3ece8);--mut:light-dark(#6b6461,#a8a09b);--line:light-dark(#e6e1de,#2e2724);--card:light-dark(#f6f4f2,#1c1613);--red:light-dark(#d63a16,#ff6a45);--nav:72px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Sofia Sans Condensed",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button{min-height:48px;padding:0 18px;border-radius:12px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:600;cursor:pointer;touch-action:manipulation}
+button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);width:100%}
+.mut{color:var(--mut);font-size:14px}
+.wrap{max-width:640px;margin:0 auto;padding:0 16px calc(var(--nav) + 24px + env(safe-area-inset-bottom))}
+.view[hidden]{display:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 0 10px;border-bottom:2px solid var(--ink);margin-bottom:12px}
+.top h1{font-size:30px}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+.kpi .big{font-size:34px}
+.kpi.warn .big{color:var(--red)}
+.kpi .mut{font-size:12px;line-height:1.2}
+</style>
+<style>
+#login{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:24px}
+#login[hidden]{display:none}
+#login form{width:min(380px,100%);display:grid;gap:12px}
+#login h1{font-size:40px}
+.out{background:transparent;color:var(--mut);border:0;min-height:36px;padding:0;font-size:14px;text-decoration:underline}
+</style>
+<div id="login" hidden>
+  <form id="fLogin">
+    <h1>Magazzino FormShield</h1>
+    <p class="mut" style="margin:0">Accedi con il tuo account.</p>
+    <input id="lEmail" type="email" autocomplete="username" placeholder="Email" required>
+    <input id="lPass" type="password" autocomplete="current-password" placeholder="Password" required>
+    <button type="submit">Accedi</button>
+    <button type="button" class="ghost" id="lSignup">Primo accesso: crea l'account</button>
+    <p class="mut" id="lMsg" style="margin:0"></p>
+  </form>
+</div>
+<div class="wrap">
+<header class="top">
+  <h1>Magazzino cover vergini</h1>
+  <p class="mut" id="stato" style="margin:2px 0 0">Caricamento dati…</p><button type="button" class="out" id="logout">Esci</button>
+  <div class="kpis">
+    <div class="kpi"><div class="big" id="kTot">–</div><div class="mut">pezzi reali</div></div>
+    <div class="kpi warn"><div class="big" id="kLow">–</div><div class="mut">da riordinare</div></div>
+    <div class="kpi"><div class="big" id="kSold">–</div><div class="mut">usate in totale</div></div>
+  </div>
+</header>
+
+<style>
+.tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:10px}
+.tools select{width:auto}
+.list{display:grid;gap:8px}
+.m{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px}
+.m.low{border-color:var(--red)}
+.m .n{font-weight:600;line-height:1.2}
+.m .s{font-size:12px;color:var(--mut)}
+.m .big{font-size:38px;min-width:2ch;text-align:center}
+.m.low .big{color:var(--red)}
+.m button{width:48px;padding:0;font-size:24px;line-height:1}
+.m button.ghost{border-color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:20;max-width:calc(100vw - 32px)}
+.toast[hidden]{display:none}
+.toast button{min-height:36px;padding:0 12px;background:var(--bg);color:var(--ink);border:0}
+</style>
+<section class="view" id="v-scorte">
+  <div class="tools">
+    <input id="q" type="search" placeholder="Cerca modello (es. 15 pro)" aria-label="Cerca modello">
+    <select id="ord" aria-label="Ordina"><option value="lista">Listino</option><option value="scorta">Scorta bassa</option><option value="vendite">Più usati</option></select>
+  </div>
+  <div class="list" id="list"></div>
+  <p class="mut">Le vendite TikTok si scalano da sole. − e + servono per regali, scarti o correzioni; per un carico grosso usa la scheda Carico.</p>
+</section>
+
+<style>
+.box{background:var(--card);border-radius:16px;padding:16px;display:grid;gap:10px;margin-bottom:14px}
+.box h2{font-size:26px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{min-height:40px;padding:0 14px}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;cursor:pointer;display:block}
+.soglie{display:grid;gap:6px}
+.soglie label{display:grid;grid-template-columns:minmax(0,1fr) 90px;align-items:center;gap:10px}
+.soglie input{min-height:40px}
+</style>
+<section class="view" id="v-carico" hidden>
+  <form class="box" id="fCarico">
+    <h2>Carico / rettifica</h2>
+    <select id="cMod" aria-label="Modello"></select>
+    <input id="cQta" type="number" inputmode="numeric" step="1" placeholder="Pezzi (es. 20, oppure -2)" aria-label="Quantità" required>
+    <div class="chips" id="chips"><button type="button" class="ghost" data-q="5">+5</button><button type="button" class="ghost" data-q="10">+10</button><button type="button" class="ghost" data-q="20">+20</button><button type="button" class="ghost" data-q="50">+50</button></div>
+    <input id="cNota" placeholder="Nota (fornitore, conteggio, scarto…)" aria-label="Nota">
+    <button type="submit">Registra</button>
+    <p class="mut" id="cMsg" style="margin:0">Positivo = merce arrivata. Negativo = scarto o correzione.</p>
+  </form>
+  <form class="box" id="fConta">
+    <h2>Ho contato i pezzi</h2>
+    <p class="mut" style="margin:0">Scrivi quante ne hai in mano: l'app calcola la differenza e la registra come rettifica.</p>
+    <select id="kMod" aria-label="Modello da contare"></select>
+    <input id="kQta" type="number" inputmode="numeric" min="0" step="1" placeholder="Pezzi contati" aria-label="Pezzi contati" required>
+    <button type="submit">Allinea</button>
+    <p class="mut" id="kMsg" style="margin:0"></p>
+  </form>
+  <details class="box">
+    <summary style="font-weight:600;cursor:pointer">Soglie di riordino</summary>
+    <div class="soglie" id="soglie"></div>
+  </details>
+</section>
+
+<section class="view" id="v-ordini" hidden>
+  <div class="box">
+    <h2>Ordini TikTok</h2>
+    <p class="mut" style="margin:0">Gli ordini arrivano da soli: TikTok → Base.com → magazzino, ogni 10 minuti. Ogni ordine scala la cover vergine del suo modello; se viene annullato la cover torna in magazzino.</p>
+    <button type="button" id="syncBtn">Sincronizza ora</button>
+    <p class="mut" id="syncInfo" style="margin:0">–</p>
+  </div>
+  <div class="box">
+    <h2>Ultimi ordini</h2>
+    <div id="ordList" class="mut">–</div>
+  </div>
+  <p class="mut">Usa il tasto − solo per cover non vendute su TikTok (regali, campioni, scarti): le vendite TikTok si scalano già da sole.</p>
+</section>
+
+<style>
+.mov{display:grid;gap:2px;padding:10px 0;border-bottom:1px solid var(--line)}
+.mov .r{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.mov .q{font-family:"Sofia Sans Condensed",system-ui;font-weight:800;font-size:22px;white-space:nowrap}
+.mov .q.neg{color:var(--red)}
+.tag{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.tag.x{color:var(--red);border-color:var(--red)}
+.del{min-height:34px;padding:0 10px;font-size:13px;justify-self:start}
+</style>
+<section class="view" id="v-storico" hidden>
+  <h2 style="font-size:26px;margin-bottom:6px">Movimenti</h2>
+  <div id="log"></div>
+  <p class="mut" id="logMore"></p>
+</section>
+</div>
+
+<div class="toast" id="toast" hidden><span id="toastTxt"></span><button id="undo">Annulla</button></div>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
+nav button{min-height:var(--nav);border:0;border-radius:0;background:transparent;color:var(--mut);display:grid;place-items:center;gap:2px;font-size:12px;padding:8px 0}
+nav button svg{width:24px;height:24px}
+nav button[aria-current=page]{color:var(--ink)}
+nav button[aria-current=page] span{font-weight:700}
+</style>
+<nav aria-label="Sezioni">
+  <button data-v="scorte" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Scorte</span></button>
+  <button data-v="carico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Carico</span></button>
+  <button data-v="ordini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg><span>Ordini</span></button>
+  <button data-v="storico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Storico</span></button>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+const SB_URL='https://omovacbvfhmtjqrrgszx.supabase.co';
+const SB_KEY='sb_publishable_riYV0ro2BZo3umMa71mPGQ_mUPm4MA9';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const norm=s=>String(s||'').toLowerCase().replace(/\s+/g,' ');
+const S={mod:[],mov:[],ord:[],sync:null};
+const sb=window.supabase.createClient(SB_URL,SB_KEY);
+const ok=r=>{if(r.error)throw new Error(r.error.message);return r.data};
+
+document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.removeAttribute('aria-current'));b.setAttribute('aria-current','page');
+  document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+b.dataset.v);window.scrollTo(0,0)}));
+
+const nome=k=>S.mod.find(m=>m.slug===k)?.nome||k;
+const ora=d=>d?new Date(d).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+function render(){
+  let tot=0,low=0,sold=0;
+  S.mod.forEach(m=>{tot+=Math.max(0,m.scorta);sold+=m.usate;if(m.scorta<=m.soglia)low++});
+  $('kTot').textContent=S.mod.length?tot:'–';$('kLow').textContent=S.mod.length?low:'–';$('kSold').textContent=S.mod.length?sold:'–';
+  const f=norm($('q').value).replace(/iphone\s*/,'');
+  let list=S.mod.filter(m=>norm(m.nome).includes(f));
+  const o=$('ord').value;
+  if(o==='scorta')list=[...list].sort((a,b)=>a.scorta-b.scorta);
+  if(o==='vendite')list=[...list].sort((a,b)=>b.usate-a.usate);
+  $('list').innerHTML=list.map(m=>{const lo=m.scorta<=m.soglia;return `<div class="m${lo?' low':''}"><div><div class="n">${esc(m.nome)}</div><div class="s">${lo?'Sotto soglia ('+m.soglia+')':'Usate '+m.usate}</div></div><button class="ghost" data-k="${esc(m.slug)}" data-d="-1" aria-label="Togli una cover ${esc(m.nome)}">−</button><div class="big">${m.scorta}</div><button data-k="${esc(m.slug)}" data-d="1" aria-label="Aggiungi una cover ${esc(m.nome)}">+</button></div>`}).join('')||`<p class="mut">${S.mod.length?'Nessun modello trovato.':'Caricamento…'}</p>`;
+  if(!document.activeElement?.closest('#soglie'))$('soglie').innerHTML=S.mod.map(m=>`<label><span>${esc(m.nome)}</span><input type="number" inputmode="numeric" min="0" data-s="${esc(m.slug)}" value="${m.soglia}"></label>`).join('');
+  const opts=S.mod.map(m=>`<option value="${esc(m.slug)}">${esc(m.nome)}</option>`).join('');
+  ['cMod','kMod'].forEach(id=>{const el=$(id),v=el.value;if(el.options.length!==S.mod.length){el.innerHTML=opts;if(v)el.value=v}});
+  const tag={carico:'Carico',uso:'Uscita',ordine:'Ordine',annullo:'Annullato',rettifica:'Conteggio'};
+  $('log').innerHTML=S.mov.map(x=>`<div class="mov"><div class="r"><span class="mut">${esc(ora(x.created_at))} <span class="tag${x.tipo==='annullo'?' x':''}">${tag[x.tipo]||esc(x.tipo)}</span></span><span class="q${x.qta<0?' neg':''}">${x.qta>0?'+':''}${x.qta}</span></div><div>${esc(nome(x.modello))}${x.nota?' · '+esc(x.nota):''}</div>${x.tipo==='ordine'||x.tipo==='annullo'?'':`<button class="ghost del" data-del="${Number(x.id)}">Elimina</button>`}</div>`).join('')||'<p class="mut">Ancora nessun movimento.</p>';
+  const sy=S.sync;
+  if(sy)$('syncInfo').textContent=sy.ultimo_errore?`Ultimo tentativo ${ora(sy.ultimo_sync)||'mai'}: errore, ${sy.ultimo_errore}`:`Ultima sincronizzazione ${ora(sy.ultimo_sync)||'mai'} · ${sy.ultimo_esito||''}`;
+  $('ordList').innerHTML=S.ord.map(o=>`<div class="mov"><div class="r"><span class="mut">${esc(ora(o.data))} ${o.stato==='annullato'?'<span class="tag x">Annullato</span>':'<span class="tag">Valido</span>'}</span><span class="mut">${esc(o.id)}</span></div><div>${(Array.isArray(o.righe)?o.righe:[]).map(r=>esc(nome(r.modello))+(r.qta>1?' ×'+Number(r.qta):'')).join(', ')||'<span class="mut">modello non riconosciuto</span>'}</div></div>`).join('')||'Nessun ordine ancora.';
+}
+$('q').addEventListener('input',render);$('ord').addEventListener('change',render);
+
+async function carica(){
+  try{
+    const [mod,mov,ord,sy]=await Promise.all([
+      sb.from('fs_scorte').select('slug,nome,soglia,scorta,usate').order('posizione'),
+      sb.from('fs_movimenti').select('id,modello,qta,tipo,nota,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
+      sb.from('fs_ordini').select('id,stato,righe,data').order('data',{ascending:false}).limit(30),
+      sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore').eq('id',1).maybeSingle()]);
+    S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.sync=ok(sy);
+    if(!S.mod.length)$('stato').textContent='Account non autorizzato a vedere il magazzino.';
+    else $('stato').textContent='Aggiornato '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+    render();
+  }catch(e){$('stato').textContent='Errore: '+(e?.message||e)}
+}
+
+let tTimer=null,lastId=null;
+function toast(txt,id){$('toastTxt').textContent=txt;lastId=id||null;$('undo').hidden=!id;$('toast').hidden=false;clearTimeout(tTimer);tTimer=setTimeout(()=>$('toast').hidden=true,4000)}
+$('undo').addEventListener('click',async()=>{if(!lastId)return;try{ok(await sb.from('fs_movimenti').delete().eq('id',lastId).in('tipo',['carico','uso','rettifica']));toast('Annullato');carica()}catch(e){toast('Non annullato')}});
+const slugOk=k=>S.mod.some(m=>m.slug===k);
+async function movimento(modello,qta,tipo,nota){
+  if(!slugOk(modello)||!Number.isInteger(qta)||!qta)throw new Error('dati non validi');
+  return ok(await sb.from('fs_movimenti').insert({modello,qta,tipo,nota}).select('id').single()).id;
+}
+
+$('list').addEventListener('click',async e=>{const b=e.target.closest('button[data-k]');if(!b)return;
+  const k=b.dataset.k,d=Number(b.dataset.d);if(navigator.vibrate)navigator.vibrate(15);
+  const m=S.mod.find(x=>x.slug===k);if(m){m.scorta+=d;render()}
+  try{const id=await movimento(k,d,d<0?'uso':'carico',d<0?'Uscita manuale':'Aggiunta rapida');toast(`${nome(k)}: ${d<0?'−1':'+1'}`,id);carica()}
+  catch(err){if(m){m.scorta-=d;render()}toast('Non salvato: '+(err?.message||err))}});
+
+$('chips').addEventListener('click',e=>{const v=e.target.dataset.q;if(v)$('cQta').value=(parseInt($('cQta').value,10)||0)+Number(v)});
+$('fCarico').addEventListener('submit',async e=>{e.preventDefault();
+  const qta=parseInt($('cQta').value,10);if(!qta){$('cMsg').textContent='Inserisci un numero diverso da zero.';return}
+  const k=$('cMod').value;
+  try{const id=await movimento(k,qta,'carico',$('cNota').value.trim());$('cQta').value='';$('cNota').value='';$('cMsg').textContent='Registrato.';toast(`${nome(k)}: ${qta>0?'+':''}${qta}`,id);carica()}catch(err){$('cMsg').textContent='Non salvato: '+(err?.message||err)}});
+$('fConta').addEventListener('submit',async e=>{e.preventDefault();
+  const n=parseInt($('kQta').value,10);if(isNaN(n)||n<0){$('kMsg').textContent='Inserisci i pezzi contati.';return}
+  const k=$('kMod').value,cur=S.mod.find(m=>m.slug===k)?.scorta??0,diff=n-cur;
+  if(!diff){$('kMsg').textContent=`${nome(k)}: già a ${n}.`;return}
+  try{const id=await movimento(k,diff,'rettifica',`Conteggio: ${n} pezzi`);$('kQta').value='';$('kMsg').textContent=`${nome(k)}: ora ${n} (${diff>0?'+':''}${diff}).`;toast(`${nome(k)} allineato a ${n}`,id);carica()}catch(err){$('kMsg').textContent='Non salvato: '+(err?.message||err)}});
+$('soglie').addEventListener('change',async e=>{const k=e.target.dataset.s;if(!k||!slugOk(k))return;const v=Math.max(0,parseInt(e.target.value,10)||0);
+  try{ok(await sb.from('fs_modelli').update({soglia:v}).eq('slug',k));carica()}catch(err){toast('Soglia non salvata')}});
+$('log').addEventListener('click',async e=>{const id=e.target.dataset.del;if(!id)return;
+  if(e.target.dataset.sure!=='1'){e.target.dataset.sure='1';e.target.textContent='Tocca di nuovo per eliminare';setTimeout(()=>{e.target.dataset.sure='';e.target.textContent='Elimina'},4000);return}
+  try{ok(await sb.from('fs_movimenti').delete().eq('id',Number(id)).in('tipo',['carico','uso','rettifica']));carica()}catch(err){toast('Non eliminato')}});
+
+$('syncBtn').addEventListener('click',async()=>{const b=$('syncBtn');b.disabled=true;b.textContent='Sincronizzo…';
+  const prima=S.sync?.ultimo_sync;
+  try{ok(await sb.rpc('fs_sincronizza'));
+    for(let i=0;i<10;i++){await new Promise(r=>setTimeout(r,3000));const sy=ok(await sb.from('fs_sync').select('ultimo_sync').eq('id',1).maybeSingle());if(sy&&sy.ultimo_sync!==prima)break}
+    await carica();toast(S.sync?.ultimo_errore?'Errore di sincronizzazione':'Sincronizzato')}
+  catch(err){toast('Non riuscito: '+(err?.message||err))}
+  b.disabled=false;b.textContent='Sincronizza ora'});
+
+// login
+let timer=null;
+function avvia(){ $('login').hidden=true; carica(); clearInterval(timer); timer=setInterval(()=>{if(!document.hidden)carica()},60000); }
+$('fLogin').addEventListener('submit',async e=>{e.preventDefault();$('lMsg').textContent='Accesso…';
+  const {error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});
+  $('lMsg').textContent=error?(/confirm/i.test(error.message)?'Conferma prima l\'email: controlla la posta.':'Email o password errate.'):'';});
+$('lSignup').addEventListener('click',async()=>{const email=$('lEmail').value.trim(),password=$('lPass').value;
+  if(!email||password.length<8){$('lMsg').textContent='Scrivi email e una password di almeno 8 caratteri, poi tocca di nuovo.';return}
+  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split('#')[0]}});
+  $('lMsg').textContent=error?('Errore: '+error.message):(data.session?'Account creato.':'Account creato: conferma l\'email che ti è arrivata, poi accedi.');});
+$('logout').addEventListener('click',async()=>{await sb.auth.signOut();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('login').hidden)carica()});
+sb.auth.onAuthStateChange((ev,session)=>{ if(session)avvia(); else { $('login').hidden=false; clearInterval(timer); } });
+}
+</script>
+
+</body>
+</html>
