@@ -140,15 +140,6 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <button type="submit">Allinea</button>
     <p class="mut" id="kMsg" style="margin:0"></p>
   </form>
-  <div class="box">
-    <h2>Account</h2>
-    <p class="mut" style="margin:0" id="chiSono">–</p>
-    <button type="button" class="ghost" id="logout" style="color:var(--red);border-color:var(--red)">Esci dall'account</button>
-  </div>
-  <details class="box">
-    <summary style="font-weight:600;cursor:pointer">Soglie di riordino</summary>
-    <div class="soglie" id="soglie"></div>
-  </details>
 </section>
 
 <section class="view" id="v-ordini" hidden>
@@ -157,12 +148,6 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <p class="mut" style="margin:0">Gli ordini arrivano da soli: TikTok → Base.com → magazzino, ogni 10 minuti. Ogni ordine scala la cover vergine del suo modello; se viene annullato la cover torna in magazzino.</p>
     <button type="button" id="syncBtn">Sincronizza ora</button>
     <p class="mut" id="syncInfo" style="margin:0">–</p>
-  </div>
-  <div class="box">
-    <h2>Notifiche</h2>
-    <p class="mut" style="margin:0" id="pushInfo">Ricevi un avviso su questo dispositivo a ogni nuovo ordine TikTok (e se un ordine viene annullato).</p>
-    <button type="button" id="pushBtn">Attiva notifiche</button>
-    <button type="button" class="ghost" id="pushTest">Invia notifica di prova a tutti i dispositivi</button>
   </div>
   <div class="box">
     <h2>Ultimi ordini</h2>
@@ -185,12 +170,30 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
   <div id="log"></div>
   <p class="mut" id="logMore"></p>
 </section>
+<section class="view" id="v-impostazioni" hidden>
+  <h2 style="font-size:26px;margin-bottom:10px">Impostazioni</h2>
+  <div class="box">
+    <h2>Notifiche</h2>
+    <p class="mut" style="margin:0" id="pushInfo">Ricevi un avviso su questo dispositivo a ogni nuovo ordine TikTok (e se un ordine viene annullato).</p>
+    <button type="button" id="pushBtn">Attiva notifiche</button>
+    <button type="button" class="ghost" id="pushTest">Invia notifica di prova a tutti i dispositivi</button>
+  </div>
+  <details class="box" open>
+    <summary style="font-weight:600;cursor:pointer">Soglie di riordino</summary>
+    <div class="soglie" id="soglie"></div>
+  </details>
+  <div class="box">
+    <h2>Account</h2>
+    <p class="mut" style="margin:0" id="chiSono">–</p>
+    <button type="button" class="ghost" id="logout" style="color:var(--red);border-color:var(--red)">Esci dall'account</button>
+  </div>
+</section>
 </div>
 
 <div class="toast" id="toast" hidden><span id="toastTxt"></span><button id="undo">Annulla</button></div>
 
 <style>
-nav{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
 nav button{min-height:var(--nav);border:0;border-radius:0;background:transparent;color:var(--mut);display:grid;place-items:center;gap:2px;font-size:12px;padding:8px 0}
 nav button svg{width:24px;height:24px}
 nav button[aria-current=page]{color:var(--ink)}
@@ -201,6 +204,7 @@ nav button[aria-current=page] span{font-weight:700}
   <button data-v="carico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Carico</span></button>
   <button data-v="ordini"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg><span>Ordini</span></button>
   <button data-v="storico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>Storico</span></button>
+  <button data-v="impostazioni"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Impostazioni</span></button>
 </nav>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
