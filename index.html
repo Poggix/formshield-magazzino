@@ -143,6 +143,12 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <p class="mut" id="syncInfo" style="margin:0">–</p>
   </div>
   <div class="box">
+    <h2>Notifiche</h2>
+    <p class="mut" style="margin:0" id="pushInfo">Ricevi un avviso su questo dispositivo a ogni nuovo ordine TikTok (e se un ordine viene annullato).</p>
+    <button type="button" id="pushBtn">Attiva notifiche</button>
+    <button type="button" class="ghost" id="pushTest" hidden>Invia una notifica di prova</button>
+  </div>
+  <div class="box">
     <h2>Ultimi ordini</h2>
     <div id="ordList" class="mut">–</div>
   </div>
@@ -275,7 +281,7 @@ $('syncBtn').addEventListener('click',async()=>{const b=$('syncBtn');b.disabled=
 
 // login
 let timer=null;
-function avvia(){ $('login').hidden=true; carica(); clearInterval(timer); timer=setInterval(()=>{if(!document.hidden)carica()},60000); }
+function avvia(){ $('login').hidden=true; carica(); statoPush(); clearInterval(timer); timer=setInterval(()=>{if(!document.hidden)carica()},60000); }
 $('fLogin').addEventListener('submit',async e=>{e.preventDefault();$('lMsg').textContent='Accesso…';
   const {error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});
   $('lMsg').textContent=error?(/confirm/i.test(error.message)?'Conferma prima l\'email: controlla la posta.':'Email o password errate.'):'';});
@@ -285,6 +291,36 @@ $('lSignup').addEventListener('click',async()=>{const email=$('lEmail').value.tr
   $('lMsg').textContent=error?('Errore: '+error.message):(data.session?'Account creato.':'Account creato: conferma l\'email che ti è arrivata, poi accedi.');});
 $('logout').addEventListener('click',async()=>{await sb.auth.signOut();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('login').hidden)carica()});
+
+// notifiche push
+const VAPID='BK4-kluFrQiB6uc9iFtNNOKBY6xEGOQBNTA8fNXkPv-NFEXpXBFpwJtroFaDbKzkRjuq7FLEe6nCRSrM7e0QqTI';
+const b64=s=>{const p='='.repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+const standalone=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let swReg=null;
+async function statoPush(){
+  const info=$('pushInfo'),btn=$('pushBtn');
+  if(!('serviceWorker' in navigator)||!('PushManager' in window)){
+    info.textContent=/iphone|ipad/i.test(navigator.userAgent)&&!standalone?'Su iPhone le notifiche funzionano solo dall\'app sulla schermata Home: Safari → Condividi → Aggiungi alla schermata Home, poi aprila da lì.':'Questo browser non supporta le notifiche.';
+    btn.hidden=true;return}
+  try{swReg=await navigator.serviceWorker.register('sw.js')}catch(e){info.textContent='Notifiche non disponibili: '+e.message;btn.hidden=true;return}
+  const sub=await swReg.pushManager.getSubscription();
+  if(sub&&Notification.permission==='granted'){btn.textContent='Notifiche attive ✓';btn.classList.add('ghost');$('pushTest').hidden=false}
+  else if(Notification.permission==='denied'){info.textContent='Hai bloccato le notifiche: riattivale dalle impostazioni del dispositivo per questa app.'}
+}
+$('pushBtn').addEventListener('click',async()=>{
+  if(!swReg)return;const btn=$('pushBtn');
+  try{
+    const perm=await Notification.requestPermission();if(perm!=='granted'){$('pushInfo').textContent='Permesso negato.';return}
+    let sub=await swReg.pushManager.getSubscription();
+    if(!sub)sub=await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID)});
+    const j=sub.toJSON();const {data:{user}}=await sb.auth.getUser();
+    ok(await sb.from('fs_push').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,email:user?.email||null}));
+    btn.textContent='Notifiche attive ✓';btn.classList.add('ghost');$('pushTest').hidden=false;toast('Notifiche attivate');
+  }catch(e){toast('Non attivate: '+(e?.message||e))}
+});
+$('pushTest').addEventListener('click',async()=>{try{ok(await sb.rpc('fs_test_notifica'));toast('Prova inviata: arriva tra pochi secondi')}catch(e){toast('Non inviata: '+(e?.message||e))}});
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='ordini')document.querySelector('nav button[data-v=ordini]')?.click()});
+if(location.hash==='#ordini')setTimeout(()=>document.querySelector('nav button[data-v=ordini]')?.click(),0);
 sb.auth.onAuthStateChange((ev,session)=>{ if(session)avvia(); else { $('login').hidden=false; clearInterval(timer); } });
 }
 </script>
