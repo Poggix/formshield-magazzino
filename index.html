@@ -67,7 +67,7 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 <div class="wrap">
 <header class="top">
   <h1>Magazzino cover</h1>
-  <p class="mut" id="stato" style="margin:2px 0 0">Caricamento dati…</p><button type="button" class="out" id="logout">Esci</button>
+  <p class="mut" id="stato" style="margin:2px 0 0">Caricamento dati…</p><button type="button" class="out" id="reload">Aggiorna app</button> · <button type="button" class="out" id="logout">Esci</button>
   <div class="kpis">
     <div class="kpi"><div class="big" id="kTot">–</div><div class="mut">pezzi reali</div></div>
     <div class="kpi warn"><div class="big" id="kLow">–</div><div class="mut">da riordinare</div></div>
@@ -284,6 +284,7 @@ function avvia(){ $('login').hidden=true; carica(); statoPush(); clearInterval(t
 $('fLogin').addEventListener('submit',async e=>{e.preventDefault();$('lMsg').textContent='Accesso…';
   const {error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});
   $('lMsg').textContent=error?(/confirm/i.test(error.message)?'Conferma prima l\'email: controlla la posta.':'Email o password errate.'):'';});
+$('reload').addEventListener('click',async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(_){}location.replace(location.pathname+'?v='+Date.now())});
 $('logout').addEventListener('click',async()=>{await sb.auth.signOut();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('login').hidden)carica()});
 
