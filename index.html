@@ -61,7 +61,6 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <input id="lEmail" type="email" autocomplete="username" placeholder="Email" required>
     <input id="lPass" type="password" autocomplete="current-password" placeholder="Password" required>
     <button type="submit">Accedi</button>
-    <button type="button" class="ghost" id="lSignup">Primo accesso: crea l'account</button>
     <p class="mut" id="lMsg" style="margin:0"></p>
   </form>
 </div>
@@ -285,10 +284,6 @@ function avvia(){ $('login').hidden=true; carica(); statoPush(); clearInterval(t
 $('fLogin').addEventListener('submit',async e=>{e.preventDefault();$('lMsg').textContent='Accesso…';
   const {error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});
   $('lMsg').textContent=error?(/confirm/i.test(error.message)?'Conferma prima l\'email: controlla la posta.':'Email o password errate.'):'';});
-$('lSignup').addEventListener('click',async()=>{const email=$('lEmail').value.trim(),password=$('lPass').value;
-  if(!email||password.length<8){$('lMsg').textContent='Scrivi email e una password di almeno 8 caratteri, poi tocca di nuovo.';return}
-  const {data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split('#')[0]}});
-  $('lMsg').textContent=error?('Errore: '+error.message):(data.session?'Account creato.':'Account creato: conferma l\'email che ti è arrivata, poi accedi.');});
 $('logout').addEventListener('click',async()=>{await sb.auth.signOut();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('login').hidden)carica()});
 
