@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261209072131">
+<meta name="fs-version" content="20261209072414">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -312,7 +312,7 @@ $('syncBtn').addEventListener('click',async()=>{const b=$('syncBtn');b.disabled=
 
 // login
 let timer=null;
-function avvia(){ $('login').hidden=true; sb.auth.getUser().then(r=>{$('chiSono').textContent='Accesso come '+(r.data.user?.email||'');}); carica(); statoPush(); clearInterval(timer); timer=setInterval(()=>{if(!document.hidden)carica()},60000); }
+function avvia(){ $('login').hidden=true; ascolta(); sb.auth.getUser().then(r=>{$('chiSono').textContent='Accesso come '+(r.data.user?.email||'');}); carica(); statoPush(); clearInterval(timer); timer=setInterval(()=>{if(!document.hidden)carica()},60000); }
 $('fLogin').addEventListener('submit',async e=>{e.preventDefault();$('lMsg').textContent='Accesso…';
   const {error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});
   $('lMsg').textContent=error?(/confirm/i.test(error.message)?'Conferma prima l\'email: controlla la posta.':'Email o password errate.'):'';});
@@ -388,13 +388,13 @@ const suonoOn=()=>{try{return localStorage.getItem('fs-suono')!=='0'}catch(_){re
 $('suonoOn').checked=suonoOn();
 $('suonoOn').addEventListener('change',e=>{try{localStorage.setItem('fs-suono',e.target.checked?'1':'0')}catch(_){}});
 $('suonoProva').addEventListener('click',()=>cassa());
-let ordiniVisti=null;
+let ordiniVisti=null,ultimoSuono=0;
 function controllaNuovi(){
   const ids=new Set(S.ord.filter(o=>o.stato!=='annullato').map(o=>o.id));
-  if(ordiniVisti){const nuovi=[...ids].filter(i=>!ordiniVisti.has(i));if(nuovi.length){if(suonoOn())cassa();toast(nuovi.length>1?`${nuovi.length} nuovi ordini!`:'Nuovo ordine!')}}
+  if(ordiniVisti){const nuovi=[...ids].filter(i=>!ordiniVisti.has(i));if(nuovi.length){if(suonoOn()&&Date.now()-ultimoSuono>120000)cassa();toast(nuovi.length>1?`${nuovi.length} nuovi ordini!`:'Nuovo ordine!')}}
   ordiniVisti=ids;
 }
-navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.tipo!=='push')return;if(String(e.data.tag)==='test'&&suonoOn()&&!document.hidden){audioCassa.muted=false;audioCassa.currentTime=0;audioCassa.play().then(()=>toast('Push ricevuto: suono avviato')).catch(err=>toast('Push ricevuto, suono bloccato: '+(err?.name||err)))}carica()});
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.tipo==='push')carica()});
 
 // aggiornamento automatico dell'app all'apertura
 const MIA_VERSIONE=document.querySelector('meta[name=fs-version]')?.content||'';
@@ -409,6 +409,17 @@ async function controllaVersione(){
 controllaVersione();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)controllaVersione()});
 window.addEventListener('pageshow',e=>{if(e.persisted)controllaVersione()});
+
+// tempo reale: suono appena arriva un evento (ordine, annullo o prova)
+let canale=null;
+function ascolta(){
+  if(canale)return;
+  canale=sb.channel('fs-eventi').on('postgres_changes',{event:'INSERT',schema:'public',table:'fs_eventi'},p=>{
+    const tag=String(p.new?.tag||'');
+    if(!document.hidden&&suonoOn()&&(tag==='test'||tag.startsWith('ordine-'))){ultimoSuono=Date.now();cassa()}
+    toast(p.new?.titolo||'Nuovo evento');carica();
+  }).subscribe();
+}
 sb.auth.onAuthStateChange((ev,session)=>{ if(session)avvia(); else { $('login').hidden=false; clearInterval(timer); } });
 }
 </script>
