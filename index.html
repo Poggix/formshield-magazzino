@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261209070437">
+<meta name="fs-version" content="20261209070822">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -184,6 +184,10 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <p class="mut" style="margin:0">Quando l'app è aperta e arriva un ordine, suona un registratore di cassa.</p>
     <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="suonoOn" style="width:24px;min-height:24px"> Suono attivo</label>
     <button type="button" class="ghost" id="suonoProva">Prova il suono</button>
+    <label class="drop" for="suonoFile" style="padding:14px">Usa un tuo suono (mp3, m4a, wav) su questo dispositivo</label>
+    <input type="file" id="suonoFile" accept="audio/*" hidden>
+    <button type="button" class="ghost" id="suonoReset" hidden>Torna al suono standard</button>
+    <p class="mut" id="suonoMsg" style="margin:0"></p>
   </div>
   <details class="box" open>
     <summary style="font-weight:600;cursor:pointer">Soglie di riordino</summary>
@@ -351,6 +355,15 @@ let actx=null;
 const sbloccaAudio=()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(_){}};
 document.addEventListener('pointerdown',sbloccaAudio,{once:false,passive:true});
 const audioCassa=new Audio('cassa.mp3');audioCassa.preload='auto';
+// suono personale salvato solo su questo dispositivo (IndexedDB)
+const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open('fs-magazzino',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
+async function kv(op,key,val){const db=await idb();return new Promise((ok,ko)=>{const tx=db.transaction('kv',op==='get'?'readonly':'readwrite'),st=tx.objectStore('kv');const r=op==='get'?st.get(key):op==='del'?st.delete(key):st.put(val,key);r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
+async function caricaSuonoPersonale(){try{const b=await kv('get','suono');if(b){audioCassa.src=URL.createObjectURL(b);$('suonoReset').hidden=false;$('suonoMsg').textContent='Suono personale attivo su questo dispositivo.'}}catch(_){}}
+caricaSuonoPersonale();
+$('suonoFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(f.size>3e6){$('suonoMsg').textContent='File troppo grande (max 3 MB).';return}
+  try{await kv('put','suono',f);await caricaSuonoPersonale();cassa()}catch(err){$('suonoMsg').textContent='Non salvato: '+(err?.message||err)}});
+$('suonoReset').addEventListener('click',async()=>{try{await kv('del','suono')}catch(_){}audioCassa.src='cassa.mp3';$('suonoReset').hidden=true;$('suonoMsg').textContent='Suono standard ripristinato.'});
 let audioSbloccato=false;
 document.addEventListener('pointerdown',()=>{if(audioSbloccato)return;audioSbloccato=true;const v=audioCassa.volume;audioCassa.volume=0;audioCassa.play().then(()=>{audioCassa.pause();audioCassa.currentTime=0;audioCassa.volume=v}).catch(()=>{audioCassa.volume=v})},{passive:true});
 function cassa(){
