@@ -190,7 +190,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const $=id=>document.getElementById(id);
 const norm=s=>String(s||'').toLowerCase().replace(/\s+/g,' ');
 const S={mod:[],mov:[],ord:[],sync:null};
-const sb=window.supabase.createClient(SB_URL,SB_KEY);
+const sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{storageKey:'fs-magazzino-auth',persistSession:true,autoRefreshToken:true}});
 const ok=r=>{if(r.error)throw new Error(r.error.message);return r.data};
 
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
