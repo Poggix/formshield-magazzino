@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261209072414">
+<meta name="fs-version" content="20261209072547">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -358,15 +358,21 @@ const audioCassa=new Audio('suono-ordine.mp3');audioCassa.preload='auto';
 // suono personale salvato solo su questo dispositivo (IndexedDB)
 const idb=()=>new Promise((ok,ko)=>{const r=indexedDB.open('fs-magazzino',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)});
 async function kv(op,key,val){const db=await idb();return new Promise((ok,ko)=>{const tx=db.transaction('kv',op==='get'?'readonly':'readwrite'),st=tx.objectStore('kv');const r=op==='get'?st.get(key):op==='del'?st.delete(key):st.put(val,key);r.onsuccess=()=>ok(r.result);r.onerror=()=>ko(r.error)})}
-async function caricaSuonoPersonale(){try{const b=await kv('get','suono');if(b){audioCassa.src=URL.createObjectURL(b);$('suonoReset').hidden=false;$('suonoMsg').textContent='Suono personale attivo su questo dispositivo.'}}catch(_){}}
+async function caricaSuonoPersonale(){try{const b=await kv('get','suono');if(b){audioCassa.src=URL.createObjectURL(b);bufCassa=null;preparaBuffer(audioCassa.src);$('suonoReset').hidden=false;$('suonoMsg').textContent='Suono personale attivo su questo dispositivo.'}}catch(_){}}
 caricaSuonoPersonale();
 $('suonoFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   if(f.size>3e6){$('suonoMsg').textContent='File troppo grande (max 3 MB).';return}
   try{await kv('put','suono',f);await caricaSuonoPersonale();cassa()}catch(err){$('suonoMsg').textContent='Non salvato: '+(err?.message||err)}});
-$('suonoReset').addEventListener('click',async()=>{try{await kv('del','suono')}catch(_){}audioCassa.src='suono-ordine.mp3';$('suonoReset').hidden=true;$('suonoMsg').textContent='Suono standard ripristinato.'});
+$('suonoReset').addEventListener('click',async()=>{try{await kv('del','suono')}catch(_){}audioCassa.src='suono-ordine.mp3';bufCassa=null;preparaBuffer(audioCassa.src);$('suonoReset').hidden=true;$('suonoMsg').textContent='Suono standard ripristinato.'});
 let audioSbloccato=false;
 document.addEventListener('pointerdown',e=>{if(audioSbloccato||e.target.closest('#reload'))return;audioSbloccato=true;audioCassa.muted=true;audioCassa.play().then(()=>{audioCassa.pause();audioCassa.currentTime=0;audioCassa.muted=false}).catch(()=>{audioCassa.muted=false})},{passive:true});
+// suono via Web Audio: una volta sbloccato da un tocco, può suonare anche da solo
+let bufCassa=null;
+async function preparaBuffer(src){try{sbloccaAudio();if(!actx)return;const ab=await (await fetch(src)).arrayBuffer();bufCassa=await new Promise((ok,ko)=>actx.decodeAudioData(ab,ok,ko))}catch(_){bufCassa=null}}
+document.addEventListener('pointerdown',()=>{sbloccaAudio();if(!bufCassa)preparaBuffer(audioCassa.src)},{passive:true});
+function suonaBuffer(){try{if(!actx||!bufCassa)return false;if(actx.state!=='running')actx.resume();const n=actx.createBufferSource();n.buffer=bufCassa;const g=actx.createGain();g.gain.value=1;n.connect(g).connect(actx.destination);n.start(actx.currentTime+.05);return true}catch(_){return false}}
 function cassa(){
+  if(suonaBuffer())return;
   try{audioCassa.muted=false;audioCassa.currentTime=0;const p=audioCassa.play();if(p)p.catch(()=>cassaSintetica());return}catch(_){}
   cassaSintetica();
 }
@@ -416,7 +422,7 @@ function ascolta(){
   if(canale)return;
   canale=sb.channel('fs-eventi').on('postgres_changes',{event:'INSERT',schema:'public',table:'fs_eventi'},p=>{
     const tag=String(p.new?.tag||'');
-    if(!document.hidden&&suonoOn()&&(tag==='test'||tag.startsWith('ordine-'))){ultimoSuono=Date.now();cassa()}
+    if(!document.hidden&&suonoOn()&&(tag==='test'||tag.startsWith('ordine-'))){ultimoSuono=Date.now();setTimeout(cassa,700)}
     toast(p.new?.titolo||'Nuovo evento');carica();
   }).subscribe();
 }
