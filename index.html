@@ -145,7 +145,7 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <h2>Notifiche</h2>
     <p class="mut" style="margin:0" id="pushInfo">Ricevi un avviso su questo dispositivo a ogni nuovo ordine TikTok (e se un ordine viene annullato).</p>
     <button type="button" id="pushBtn">Attiva notifiche</button>
-    <button type="button" class="ghost" id="pushTest" hidden>Invia una notifica di prova</button>
+    <button type="button" class="ghost" id="pushTest">Invia notifica di prova a tutti i dispositivi</button>
   </div>
   <div class="box">
     <h2>Ultimi ordini</h2>
@@ -299,7 +299,7 @@ async function statoPush(){
     btn.hidden=true;return}
   try{swReg=await navigator.serviceWorker.register('sw.js')}catch(e){info.textContent='Notifiche non disponibili: '+e.message;btn.hidden=true;return}
   const sub=await swReg.pushManager.getSubscription();
-  if(sub&&Notification.permission==='granted'){btn.textContent='Notifiche attive ✓';btn.classList.add('ghost');$('pushTest').hidden=false}
+  if(sub&&Notification.permission==='granted'){btn.textContent='Notifiche attive ✓';btn.classList.add('ghost')}
   else if(Notification.permission==='denied'){info.textContent='Hai bloccato le notifiche: riattivale dalle impostazioni del dispositivo per questa app.'}
 }
 $('pushBtn').addEventListener('click',async()=>{
@@ -310,10 +310,10 @@ $('pushBtn').addEventListener('click',async()=>{
     if(!sub)sub=await swReg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(VAPID)});
     const j=sub.toJSON();const {data:{user}}=await sb.auth.getUser();
     ok(await sb.from('fs_push').upsert({endpoint:j.endpoint,p256dh:j.keys.p256dh,auth:j.keys.auth,email:user?.email||null}));
-    btn.textContent='Notifiche attive ✓';btn.classList.add('ghost');$('pushTest').hidden=false;toast('Notifiche attivate');
+    btn.textContent='Notifiche attive ✓';btn.classList.add('ghost');toast('Notifiche attivate');
   }catch(e){toast('Non attivate: '+(e?.message||e))}
 });
-$('pushTest').addEventListener('click',async()=>{try{ok(await sb.rpc('fs_test_notifica'));toast('Prova inviata: arriva tra pochi secondi')}catch(e){toast('Non inviata: '+(e?.message||e))}});
+$('pushTest').addEventListener('click',async()=>{try{ok(await sb.rpc('fs_test_notifica'));toast('Prova inviata ai dispositivi con le notifiche attive')}catch(e){toast('Non inviata: '+(e?.message||e))}});
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='ordini')document.querySelector('nav button[data-v=ordini]')?.click()});
 if(location.hash==='#ordini')setTimeout(()=>document.querySelector('nav button[data-v=ordini]')?.click(),0);
 sb.auth.onAuthStateChange((ev,session)=>{ if(session)avvia(); else { $('login').hidden=false; clearInterval(timer); } });
