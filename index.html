@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261209071747">
+<meta name="fs-version" content="20261209071906">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -394,7 +394,7 @@ function controllaNuovi(){
   if(ordiniVisti){const nuovi=[...ids].filter(i=>!ordiniVisti.has(i));if(nuovi.length){if(suonoOn())cassa();toast(nuovi.length>1?`${nuovi.length} nuovi ordini!`:'Nuovo ordine!')}}
   ordiniVisti=ids;
 }
-navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.tipo==='push')carica()});
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.tipo!=='push')return;if(String(e.data.tag)==='test'&&suonoOn()&&!document.hidden)cassa();carica()});
 
 // aggiornamento automatico dell'app all'apertura
 const MIA_VERSIONE=document.querySelector('meta[name=fs-version]')?.content||'';
