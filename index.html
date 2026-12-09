@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261209072547">
+<meta name="fs-version" content="20261209072747">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -330,7 +330,7 @@ async function statoPush(){
   if(!('serviceWorker' in navigator)||!('PushManager' in window)){
     info.textContent=/iphone|ipad/i.test(navigator.userAgent)&&!standalone?'Su iPhone le notifiche funzionano solo dall\'app sulla schermata Home: Safari → Condividi → Aggiungi alla schermata Home, poi aprila da lì.':'Questo browser non supporta le notifiche.';
     btn.hidden=true;return}
-  try{swReg=await navigator.serviceWorker.register('sw.js')}catch(e){info.textContent='Notifiche non disponibili: '+e.message;btn.hidden=true;return}
+  try{swReg=await navigator.serviceWorker.register('sw.js?v=2')}catch(e){info.textContent='Notifiche non disponibili: '+e.message;btn.hidden=true;return}
   const sub=await swReg.pushManager.getSubscription();
   if(sub&&Notification.permission==='granted'){btn.textContent='Notifiche attive ✓';btn.classList.add('ghost')}
   else if(Notification.permission==='denied'){info.textContent='Hai bloccato le notifiche: riattivale dalle impostazioni del dispositivo per questa app.'}
