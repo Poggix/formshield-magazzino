@@ -42,6 +42,14 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 <style>
 .top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(14px + env(safe-area-inset-top)) 0 10px;border-bottom:2px solid var(--ink);margin-bottom:12px}
 .top h1{font-size:30px}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ic{display:flex;gap:8px;flex:none}
+.ic button{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.ic button svg{width:20px;height:20px}
+.ic button.spin svg{animation:gira .8s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
+#logout{color:var(--red)}
+
 .kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
 .kpi .big{font-size:34px}
 .kpi.warn .big{color:var(--red)}
@@ -66,8 +74,14 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 </div>
 <div class="wrap">
 <header class="top">
-  <h1>Magazzino cover</h1>
-  <p class="mut" id="stato" style="margin:2px 0 0">Caricamento dati…</p><button type="button" class="out" id="reload">Aggiorna app</button> · <button type="button" class="out" id="logout">Esci</button>
+  <div class="hd">
+    <h1>Magazzino cover</h1>
+    <div class="ic">
+      <button type="button" id="reload" aria-label="Aggiorna app" title="Aggiorna app"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
+      <button type="button" id="logout" aria-label="Esci" title="Esci"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h11"/></svg></button>
+    </div>
+  </div>
+  <p class="mut" id="stato" style="margin:2px 0 0">Caricamento dati…</p>
   <div class="kpis">
     <div class="kpi"><div class="big" id="kTot">–</div><div class="mut">pezzi reali</div></div>
     <div class="kpi warn"><div class="big" id="kLow">–</div><div class="mut">da riordinare</div></div>
@@ -284,8 +298,8 @@ function avvia(){ $('login').hidden=true; carica(); statoPush(); clearInterval(t
 $('fLogin').addEventListener('submit',async e=>{e.preventDefault();$('lMsg').textContent='Accesso…';
   const {error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});
   $('lMsg').textContent=error?(/confirm/i.test(error.message)?'Conferma prima l\'email: controlla la posta.':'Email o password errate.'):'';});
-$('reload').addEventListener('click',async()=>{try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(_){}location.replace(location.pathname+'?v='+Date.now())});
-$('logout').addEventListener('click',async()=>{await sb.auth.signOut();});
+$('reload').addEventListener('click',async()=>{$('reload').classList.add('spin');try{const r=await navigator.serviceWorker?.getRegistration();await r?.update()}catch(_){}location.replace(location.pathname+'?v='+Date.now())});
+$('logout').addEventListener('click',async()=>{const b=$('logout');if(b.dataset.sure!=='1'){b.dataset.sure='1';toast('Tocca di nuovo per uscire');setTimeout(()=>b.dataset.sure='',3000);return}await sb.auth.signOut();});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&$('login').hidden)carica()});
 
 // notifiche push
