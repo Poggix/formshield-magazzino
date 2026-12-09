@@ -178,6 +178,12 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <button type="button" id="pushBtn">Attiva notifiche</button>
     <button type="button" class="ghost" id="pushTest">Invia notifica di prova a tutti i dispositivi</button>
   </div>
+  <div class="box">
+    <h2>Suono ordini</h2>
+    <p class="mut" style="margin:0">Quando l'app è aperta e arriva un ordine, suona un registratore di cassa.</p>
+    <label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="suonoOn" style="width:24px;min-height:24px"> Suono attivo</label>
+    <button type="button" class="ghost" id="suonoProva">Prova il suono</button>
+  </div>
   <details class="box" open>
     <summary style="font-weight:600;cursor:pointer">Soglie di riordino</summary>
     <div class="soglie" id="soglie"></div>
@@ -253,7 +259,7 @@ async function carica(){
       sb.from('fs_movimenti').select('id,modello,qta,tipo,nota,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
       sb.from('fs_ordini').select('id,stato,righe,data').order('data',{ascending:false}).limit(30),
       sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore').eq('id',1).maybeSingle()]);
-    S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.sync=ok(sy);
+    S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.sync=ok(sy);if(S.mod.length)controllaNuovi();
     if(!S.mod.length)$('stato').textContent='Account non autorizzato a vedere il magazzino.';
     else $('stato').textContent='Aggiornato '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
     render();
@@ -338,6 +344,36 @@ $('pushBtn').addEventListener('click',async()=>{
 $('pushTest').addEventListener('click',async()=>{try{ok(await sb.rpc('fs_test_notifica'));toast('Prova inviata ai dispositivi con le notifiche attive')}catch(e){toast('Non inviata: '+(e?.message||e))}});
 navigator.serviceWorker?.addEventListener('message',e=>{if(e.data==='ordini')document.querySelector('nav button[data-v=ordini]')?.click()});
 if(location.hash==='#ordini')setTimeout(()=>document.querySelector('nav button[data-v=ordini]')?.click(),0);
+
+// suono cassa (sintetizzato)
+let actx=null;
+const sbloccaAudio=()=>{try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume()}catch(_){}};
+document.addEventListener('pointerdown',sbloccaAudio,{once:false,passive:true});
+function cassa(){
+  sbloccaAudio();if(!actx)return;const t=actx.currentTime;
+  const out=actx.createGain();out.gain.value=.5;out.connect(actx.destination);
+  // clic del cassetto
+  const n=actx.createBuffer(1,actx.sampleRate*.05,actx.sampleRate),d=n.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,4);
+  const ns=actx.createBufferSource();ns.buffer=n;const nf=actx.createBiquadFilter();nf.type='bandpass';nf.frequency.value=2500;ns.connect(nf).connect(out);ns.start(t);
+  // due campanelli
+  [[2093,.06],[2637,.16],[3136,.16]].forEach(([f,dt],k)=>{[1,2.76,5.4].forEach((h,j)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f*h;
+    const s0=t+dt,amp=[.35,.12,.05][j]*(k===0?.6:1);g.gain.setValueAtTime(0,s0);g.gain.linearRampToValueAtTime(amp,s0+.005);g.gain.exponentialRampToValueAtTime(.0001,s0+1.1);
+    o.connect(g).connect(out);o.start(s0);o.stop(s0+1.2)})});
+  // monetine
+  for(let i=0;i<6;i++){const o=actx.createOscillator(),g=actx.createGain(),s0=t+.3+i*.05+Math.random()*.02;o.type='triangle';o.frequency.value=4000+Math.random()*2500;
+    g.gain.setValueAtTime(.06,s0);g.gain.exponentialRampToValueAtTime(.0001,s0+.12);o.connect(g).connect(out);o.start(s0);o.stop(s0+.15)}
+}
+const suonoOn=()=>{try{return localStorage.getItem('fs-suono')!=='0'}catch(_){return true}};
+$('suonoOn').checked=suonoOn();
+$('suonoOn').addEventListener('change',e=>{try{localStorage.setItem('fs-suono',e.target.checked?'1':'0')}catch(_){}});
+$('suonoProva').addEventListener('click',()=>cassa());
+let ordiniVisti=null;
+function controllaNuovi(){
+  const ids=new Set(S.ord.filter(o=>o.stato!=='annullato').map(o=>o.id));
+  if(ordiniVisti){const nuovi=[...ids].filter(i=>!ordiniVisti.has(i));if(nuovi.length){if(suonoOn())cassa();toast(nuovi.length>1?`${nuovi.length} nuovi ordini!`:'Nuovo ordine!')}}
+  ordiniVisti=ids;
+}
+navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.tipo==='push')carica()});
 sb.auth.onAuthStateChange((ev,session)=>{ if(session)avvia(); else { $('login').hidden=false; clearInterval(timer); } });
 }
 </script>
