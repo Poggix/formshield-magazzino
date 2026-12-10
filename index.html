@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210182201">
+<meta name="fs-version" content="20261210182332">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -706,6 +706,8 @@ $('ttBtn').addEventListener('click',()=>{
 
 $('stList').addEventListener('change',async e=>{
   const sel=e.target.closest('select[data-ord]');if(!sel)return;
+  const prima=[...sel.options].find(o=>o.defaultSelected)?.value||sel.dataset.mod;
+  if(!confirm(`Per questo ordine hai usato una cover ${nome(sel.value)}?\n\nLa cover verrà scalata da ${nome(sel.value)} e rimessa in ${nome(prima)}.`)){sel.value=prima;return}
   sel.disabled=true;
   try{ok(await sb.rpc('fs_scambia_cover',{p_ordine:sel.dataset.ord,p_modello:sel.dataset.mod,p_usata:sel.value}));toast('Cover cambiata: scalata da '+nome(sel.value));await carica()}
   catch(err){toast('Non riuscito: '+(err?.message||err));sel.disabled=false}
