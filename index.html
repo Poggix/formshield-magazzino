@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210035002">
+<meta name="fs-version" content="20261210040700">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -332,7 +332,7 @@ async function carica(){
     const [mod,mov,ord,par,sy]=await Promise.all([
       sb.from('fs_scorte').select('slug,nome,soglia,scorta,usate').order('posizione'),
       sb.from('fs_movimenti').select('id,modello,qta,tipo,nota,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
-      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il').order('data',{ascending:false}).limit(1000),
+      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato').order('data',{ascending:false}).limit(1000),
       sb.from('fs_parametri').select('key,value,etichetta'),
       sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore').eq('id',1).maybeSingle()]);
     S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.par=Object.fromEntries(ok(par).map(r=>[r.key,{v:Number(r.value),e:r.etichetta}]));S.sync=ok(sy);if(S.mod.length)controllaNuovi();
@@ -540,12 +540,13 @@ function renderReport(){
   ord.forEach(o=>{
     const q=righeDi(o).reduce((b,r)=>b+Number(r.qta||1),0);const t=Number(o.pagato??o.totale??0);
     pezzi+=q;inc+=t;cov+=q*P('costo_cover');tas+=t*P('tasse_pct')/100;
-    if(o.commissioni!=null){reali++;fee+=Number(o.commissioni);(o.commissioni_det||[]).forEach(c=>{const k=c.nome||c.tipo||'Commissione';voci[k]=(voci[k]||0)+Number(c.importo||0)})}
+    if(o.tt_netto!=null){reali++;inc+=Number(o.tt_vendite)-t;tas+=(Number(o.tt_vendite)-t)*P('tasse_pct')/100;fee+=Number(o.tt_costi);const k=o.tt_liquidato?'Commissioni e spedizione TikTok':'Commissioni e spedizione TikTok (stima TikTok, non ancora liquidato)';voci[k]=(voci[k]||0)+Number(o.tt_costi)}
+    else if(o.commissioni!=null){reali++;fee+=Number(o.commissioni);(o.commissioni_det||[]).forEach(c=>{const k=c.nome||c.tipo||'Commissione';voci[k]=(voci[k]||0)+Number(c.importo||0)})}
     else{const c=t*P('commissione_pct')/100,sp=P('costo_spedizione');fee+=c+sp;voci['Commissioni stimate ('+P('commissione_pct')+'%)']=(voci['Commissioni stimate ('+P('commissione_pct')+'%)']||0)+c;voci['Spedizione stimata']=(voci['Spedizione stimata']||0)+sp}
   });
   const net=inc-fee-cov-tas;
   $('conti').innerHTML=`<div class="c"><div class="big">${ord.length}</div><div class="mut">ordini</div></div><div class="c"><div class="big">${pezzi}</div><div class="mut">cover vendute</div></div><div class="c"><div class="big">${eur(inc)}</div><div class="mut">incasso</div></div><div class="c net"><div class="big">${eur(net)}</div><div class="mut">guadagno netto</div></div>`;
-  const fonte=!ord.length?'':reali===ord.length?'Tutti i valori TikTok sono reali (da Base).':reali?`${reali} ordini su ${ord.length} con valori reali TikTok, gli altri stimati.`:'Valori TikTok stimati: arriveranno reali con i nuovi ordini da Base.';
+  const fonte=!ord.length?'':reali===ord.length?'Incasso e commissioni presi da TikTok Seller Center (Finanza).':reali?`${reali} ordini su ${ord.length} con i valori di TikTok Finanza, gli altri stimati.`:'Valori stimati: arrivano quelli veri quando FormShield Sync legge TikTok Finanza.';
   $('contiVoci').innerHTML=Object.entries(voci).map(([t,v])=>`<div class="voce"><span>${esc(t)}</span><span>${eur(-v)}</span></div>`).join('')+`<div class="voce"><span>Cover (${eur(P('costo_cover'))} l'una)</span><span>${eur(-cov)}</span></div><div class="voce"><span>Tasse (${P('tasse_pct')}%)</span><span>${eur(-tas)}</span></div>`+(ord.length?`<div class="voce"><span>Netto medio per ordine</span><b>${eur(net/ord.length)}</b></div><p class="mut" style="margin:4px 0 0">${esc(fonte)}</p>`:'');
   const g={},m={};
   ord.forEach(o=>righeDi(o).forEach(r=>{const q=Number(r.qta||1);g[r.grafica||'Grafica non indicata']=(g[r.grafica||'Grafica non indicata']||0)+q;m[nome(r.modello)]=(m[nome(r.modello)]||0)+q}));
