@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210041052">
+<meta name="fs-version" content="20261210041303">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -192,7 +192,12 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <h2>Conti</h2>
     <div class="conti" id="conti"></div>
     <div id="contiVoci"></div>
-    <p class="mut" style="margin:0">Commissioni e spedizione TikTok: valori reali da Base quando disponibili. Costo cover, tasse e stime si cambiano in Impostazioni → Costi.</p>
+    <p class="mut" style="margin:0">Commissioni e spedizione: valori reali da TikTok Finanza quando disponibili. Costo cover, tasse e stime si cambiano in Impostazioni → Costi.</p>
+  </div>
+  <div class="box">
+    <h2>Lordo giorno per giorno</h2>
+    <p class="mut" style="margin:0">Per il registro dei corrispettivi. <b>Lordo vendita</b> = prezzo delle cover, sconti pagati da TikTok compresi. <b>Pagato dai clienti</b> = quello che ha pagato il cliente, spedizione compresa. Quale dei due annotare chiedilo al commercialista.</p>
+    <div id="corrisp"></div>
   </div>
   <div class="box">
     <h2>Grafiche più vendute</h2>
@@ -546,6 +551,16 @@ function ordiniPeriodo(){
   else if(periodo!=='tutto')da=now.getTime()-Number(periodo)*86400000;
   return S.ord.filter(o=>o.stato==='valido'&&new Date(o.data).getTime()>=da);
 }
+
+function renderCorrispettivi(){
+  const g={};
+  ordiniPeriodo().forEach(o=>{const d=new Date(o.data).toLocaleDateString('it-IT',{timeZone:'Europe/Rome',day:'2-digit',month:'2-digit',year:'numeric'});const k=new Date(o.data).toLocaleDateString('sv-SE',{timeZone:'Europe/Rome'});
+    const prezzo=righeDi(o).reduce((b,r)=>b+Number(r.prezzo||0)*Number(r.qta||1),0);
+    const lordo=o.tt_vendite!=null?Number(o.tt_vendite):(Number(o.totale)===0?0:prezzo||16.99*righeDi(o).reduce((b,r)=>b+Number(r.qta||1),0));
+    g[k]=g[k]||{d,n:0,l:0,p:0};g[k].n++;g[k].l+=lordo;g[k].p+=Number(o.totale||0)});
+  const ks=Object.keys(g).sort().reverse();let tl=0,tp=0;ks.forEach(k=>{tl+=g[k].l;tp+=g[k].p});
+  $('corrisp').innerHTML=ks.length?`<div class="voce" style="font-weight:600"><span>Giorno</span><span>Lordo vendita · Pagato dai clienti</span></div>`+ks.map(k=>`<div class="voce"><span>${g[k].d} <span class="mut">(${g[k].n})</span></span><span>${eur(g[k].l)} · ${eur(g[k].p)}</span></div>`).join('')+`<div class="voce"><b>Totale</b><b>${eur(tl)} · ${eur(tp)}</b></div>`:'<p class="mut" style="margin:0">Nessun ordine nel periodo.</p>';
+}
 function renderReport(){
   const P=k=>S.par[k]?.v||0;
   const ord=ordiniPeriodo();
@@ -565,6 +580,7 @@ function renderReport(){
   ord.forEach(o=>righeDi(o).forEach(r=>{const q=Number(r.qta||1);g[r.grafica||'Grafica non indicata']=(g[r.grafica||'Grafica non indicata']||0)+q;m[nome(r.modello)]=(m[nome(r.modello)]||0)+q}));
   const rk=(obj)=>{const e=Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,10);const max=Math.max(1,...e.map(x=>x[1]));return e.map(([k,v])=>`<div class="rw"><div class="t"><span>${esc(k)}</span><b>${v}</b></div><div class="bar"><i style="width:${v/max*100}%"></i></div></div>`).join('')||'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>'};
   $('rkGraf').innerHTML=rk(g);$('rkMod').innerHTML=rk(m);
+  renderCorrispettivi();
 }
 
 
