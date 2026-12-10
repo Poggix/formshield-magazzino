@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210041303">
+<meta name="fs-version" content="20261210041614">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -195,8 +195,8 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <p class="mut" style="margin:0">Commissioni e spedizione: valori reali da TikTok Finanza quando disponibili. Costo cover, tasse e stime si cambiano in Impostazioni → Costi.</p>
   </div>
   <div class="box">
-    <h2>Lordo giorno per giorno</h2>
-    <p class="mut" style="margin:0">Per il registro dei corrispettivi. <b>Lordo vendita</b> = prezzo delle cover, sconti pagati da TikTok compresi. <b>Pagato dai clienti</b> = quello che ha pagato il cliente, spedizione compresa. Quale dei due annotare chiedilo al commercialista.</p>
+    <h2>Corrispettivi giorno per giorno</h2>
+    <p class="mut" style="margin:0"><b>Da segnare</b> = importo per i corrispettivi su AdE: vendite TikTok del giorno, sconti pagati da TikTok compresi, spedizione esclusa (è di TikTok). <b>Pagato dai clienti</b> = solo per confronto.</p>
     <div id="corrisp"></div>
   </div>
   <div class="box">
@@ -559,7 +559,7 @@ function renderCorrispettivi(){
     const lordo=o.tt_vendite!=null?Number(o.tt_vendite):(Number(o.totale)===0?0:prezzo||16.99*righeDi(o).reduce((b,r)=>b+Number(r.qta||1),0));
     g[k]=g[k]||{d,n:0,l:0,p:0};g[k].n++;g[k].l+=lordo;g[k].p+=Number(o.totale||0)});
   const ks=Object.keys(g).sort().reverse();let tl=0,tp=0;ks.forEach(k=>{tl+=g[k].l;tp+=g[k].p});
-  $('corrisp').innerHTML=ks.length?`<div class="voce" style="font-weight:600"><span>Giorno</span><span>Lordo vendita · Pagato dai clienti</span></div>`+ks.map(k=>`<div class="voce"><span>${g[k].d} <span class="mut">(${g[k].n})</span></span><span>${eur(g[k].l)} · ${eur(g[k].p)}</span></div>`).join('')+`<div class="voce"><b>Totale</b><b>${eur(tl)} · ${eur(tp)}</b></div>`:'<p class="mut" style="margin:0">Nessun ordine nel periodo.</p>';
+  $('corrisp').innerHTML=ks.length?`<div class="voce" style="font-weight:600"><span>Giorno</span><span>Da segnare · Pagato dai clienti</span></div>`+ks.map(k=>`<div class="voce"><span>${g[k].d} <span class="mut">(${g[k].n})</span></span><span>${eur(g[k].l)} · ${eur(g[k].p)}</span></div>`).join('')+`<div class="voce"><b>Totale</b><b>${eur(tl)} · ${eur(tp)}</b></div>`:'<p class="mut" style="margin:0">Nessun ordine nel periodo.</p>';
 }
 function renderReport(){
   const P=k=>S.par[k]?.v||0;
