@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210180422">
+<meta name="fs-version" content="20261210181750">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -205,6 +205,8 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 .od .vn{color:light-dark(#0a7a3d,#4ade80)}
 .od .vn.neg{color:var(--red)}
 .od .t3 .tag{margin:0 6px 0 0;opacity:1}
+.cusata{display:flex;flex-direction:column;gap:4px;margin:8px 0 2px;font-size:13px;color:var(--mut)}
+.cusata select{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-size:14px;padding:0 8px}
 .giorno{display:flex;align-items:baseline;justify-content:space-between;gap:8px;white-space:nowrap;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut,#a89a88);margin:22px 4px 6px}
 .giorno:first-child{margin-top:4px}
 .giorno span:last-child{text-transform:none;letter-spacing:0;font-weight:600;font-size:12px;overflow:hidden;text-overflow:ellipsis}
@@ -590,7 +592,7 @@ function renderStampa(){
     if(g!==gPrec){gruppi.push({g,h:'',n:0,net:0,inc:0});gPrec=g}const G=gruppi[gruppi.length-1];
     const ann=o.stato!=='valido';const e=econ(o);const r0=righeDi(o)[0]||{};
     const cnt={};righeDi(o).forEach(r=>{const k=nome(r.modello);cnt[k]=(cnt[k]||0)+Number(r.qta||1)});const titolo=Object.entries(cnt).map(([k,n])=>k+(n>1?' ×'+n:'')).join(', ')||'Ordine';
-    const graf=[...new Set(righeDi(o).map(r=>r.grafica).filter(Boolean))].join(', ')||'Grafica non indicata';
+    const graf=([...new Set(righeDi(o).map(r=>r.grafica).filter(Boolean))].join(', ')||'Grafica non indicata')+righeDi(o).filter(r=>r.usata&&r.usata!==r.modello).map(r=>' · cover '+nome(r.usata)).join('');
     const tag=ann?'<span class="tag">Annullato</span>':e.campione?'<span class="tag">Campione</span>':'';
     const riga=(t,v,b)=>`<div class="voce"><span>${t}</span>${b?'<b>':'<span>'}${v}${b?'</b>':'</span>'}</div>`;
     const meno=v=>v?eur(-v):'—';
@@ -609,6 +611,7 @@ function renderStampa(){
       dt+=riga('Cover, stampa e imballo',meno(e.cover+e.stampa+e.imballo))+riga('Tasse',meno(e.tasse))+riga('Guadagno netto',eur(e.netto),1);
       if(e.stima)dt+=`<p class="mut" style="margin:6px 0 0">~ = stima basata sulla media dei tuoi ordini. I valori veri arrivano quando apri Seller Center (Safari su iPhone o Chrome sul PC).</p>`;
     }
+    if(!ann)righeDi(o).forEach(r=>{const u=r.usata||r.modello;dt+=`<label class="cusata"><span>Cover usata${righeDi(o).length>1?' per '+esc(nome(r.modello)):''}</span><select data-ord="${esc(o.id)}" data-mod="${esc(r.modello)}">${S.mod.map(m=>`<option value="${esc(m.slug)}"${m.slug===u?' selected':''}>${esc(m.nome)}${m.slug===r.modello?' (quella ordinata)':''} · ne hai ${m.scorta}</option>`).join('')}</select></label>`});
     dt+=`<p class="mut" style="margin:6px 0 0;font-size:12px">Ordine ${esc(o.id)} · ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))}</p>`;
     const meta=['#'+String(o.id).slice(-6),o.cliente?'@'+o.cliente:''].filter(Boolean).join(' · ');
     const versa=e.reale?eur(Number(o.tt_netto)):(e.campione?'—':'~'+eur(e.vendite-e.tiktok));
@@ -679,6 +682,13 @@ $('ttBtn').addEventListener('click',()=>{
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
   if(ios)location.href='x-safari-'+u; else window.open(u,'_blank');
   setTimeout(()=>carica(),20000);setTimeout(()=>carica(),45000);
+});
+
+$('stList').addEventListener('change',async e=>{
+  const sel=e.target.closest('select[data-ord]');if(!sel)return;
+  sel.disabled=true;
+  try{ok(await sb.rpc('fs_scambia_cover',{p_ordine:sel.dataset.ord,p_modello:sel.dataset.mod,p_usata:sel.value}));toast('Cover cambiata: scalata da '+nome(sel.value));await carica()}
+  catch(err){toast('Non riuscito: '+(err?.message||err));sel.disabled=false}
 });
 // ---------- Parametri costi ----------
 function renderParametri(){
