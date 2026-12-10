@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210173022">
+<meta name="fs-version" content="20261210173418">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -317,6 +317,8 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 <div class="toast" id="toast" hidden><span id="toastTxt"></span><button id="undo">Annulla</button></div>
 
 <style>
+html,body{overscroll-behavior-y:none}
+nav::after{content:'';position:absolute;left:0;right:0;top:100%;height:100vh;background:var(--bg)}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:10;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
 nav button{min-height:var(--nav);border:0;border-radius:0;background:transparent;color:var(--mut);display:grid;place-items:center;gap:2px;font-size:12px;padding:8px 0}
 nav button svg{width:24px;height:24px}
