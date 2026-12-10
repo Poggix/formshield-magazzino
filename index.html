@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210174817">
+<meta name="fs-version" content="20261210180249">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -655,7 +655,8 @@ function renderReport(){
   const ord=ordiniPeriodo();
   const T={nodet:0,spedcamp:0,q:0,vendite:0,commissione:0,gmvmax:0,affiliati:0,spedizione:0,altro:0,cover:0,stampa:0,imballo:0,tasse:0,netto:0,stime:0,attesa:0};
   ord.forEach(o=>{const e=econ(o);for(const k of Object.keys(T))if(k in e)T[k]+=Number(e[k]);if(e.stima&&!e.campione)T.stime++;if(e.reale&&!e.liquidato)T.attesa++});
-  $('conti').innerHTML=`<div class="c"><div class="big">${ord.length}</div><div class="mut">ordini</div></div><div class="c"><div class="big">${T.q}</div><div class="mut">cover vendute</div></div><div class="c"><div class="big">${eur(T.vendite)}</div><div class="mut">incasso</div></div><div class="c net"><div class="big">${eur(T.netto)}</div><div class="mut">guadagno netto</div></div>`;
+  const TK=T.commissione+T.gmvmax+T.affiliati+T.spedizione+T.spedcamp+T.altro+T.nodet,MIEI=T.cover+T.stampa+T.imballo+T.tasse;
+  $('conti').innerHTML=`<div class="c"><div class="big">${ord.length}</div><div class="mut">ordini</div></div><div class="c"><div class="big">${T.q}</div><div class="mut">cover vendute</div></div><div class="c"><div class="big">${eur(T.vendite)}</div><div class="mut">incasso</div></div><div class="c"><div class="big">${eur(T.vendite-TK)}</div><div class="mut">ti versa TikTok</div></div><div class="c"><div class="big">${eur(-MIEI)}</div><div class="mut">costi tuoi (cover, tasse…)</div></div><div class="c net"><div class="big">${eur(T.netto)}</div><div class="mut">guadagno netto</div></div>`;
   const r=(t,v)=>v?`<div class="voce"><span>${t}</span><span>${eur(-v)}</span></div>`:'';
   const fonte=!ord.length?'':T.stime?`${T.stime} ordini ancora stimati: i valori veri arrivano dal prossimo aggiornamento TikTok.`:T.attesa?'Valori di TikTok Finanza; alcuni ordini non sono ancora stati pagati da TikTok.':'Valori di TikTok Finanza.';
   $('contiVoci').innerHTML=r('Commissione TikTok',T.commissione)+r('GMV Max (pubblicità)',T.gmvmax)+r('Commissione affiliati',T.affiliati)+r('Spedizione',T.spedizione)+r('Spedizione campioni gratuiti (stima)',T.spedcamp)+r('Altri costi TikTok',T.altro)+r('Costi TikTok senza dettaglio (aggiorna lo script)',T.nodet)+r(`Cover (${eur(P('costo_cover'))} l'una)`,T.cover)+r('Stampa',T.stampa)+r('Imballo',T.imballo)+r(`Tasse (${P('tasse_pct')}%)`,T.tasse)+(ord.length?`<div class="voce"><span>Netto medio per ordine</span><b>${eur(T.netto/ord.length)}</b></div><p class="mut" style="margin:4px 0 0">${esc(fonte)}</p>`:'');
