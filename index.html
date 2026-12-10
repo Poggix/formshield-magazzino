@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210045010">
+<meta name="fs-version" content="20261210045547">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -173,11 +173,26 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 .rank .bar i{display:block;height:100%;background:var(--ink)}
 .riordino{display:grid;gap:4px}
 .riordino div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
+
+.od{border-top:1px solid var(--line)}
+.od:first-of-type{border-top:0}
+.od summary{list-style:none;display:flex;align-items:center;gap:10px;padding:11px 2px;cursor:pointer}
+.od summary::-webkit-details-marker{display:none}
+.od .w{flex:1;min-width:0}
+.od .t1{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.od .t2{font-size:13px;color:var(--mut,#a89a88)}
+.od .v{text-align:right;font-weight:700;white-space:nowrap}
+.od .v small{display:block;font-weight:400;font-size:12px;color:var(--mut,#a89a88)}
+.od[open] summary{padding-bottom:4px}
+.od .dt{padding:2px 2px 12px;font-size:14px}
+.od .dt .voce{padding:3px 0}
+.od .tag{font-size:11px;padding:2px 7px;border-radius:99px;border:1px solid var(--line);margin-left:6px;font-weight:600}
+.giorno{font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut,#a89a88);margin:16px 2px 2px}
 </style>
 <section class="view" id="v-stampa" hidden>
   <h2 style="font-size:26px;margin-bottom:4px">Ordini</h2>
-  <p class="mut" style="margin:0 0 10px">Ogni ordine scala subito la cover dal magazzino; se viene annullato torna da sola.</p>
-  <div class="list" id="stList"></div>
+  <p class="mut" style="margin:0 0 10px">Tocca un ordine per vedere i dettagli. Ogni ordine scala subito la cover; se viene annullato torna in magazzino.</p>
+  <div id="stList"></div>
 </section>
 
 <section class="view" id="v-report" hidden>
@@ -192,11 +207,11 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <h2>Conti</h2>
     <div class="conti" id="conti"></div>
     <div id="contiVoci"></div>
-    <p class="mut" style="margin:0">Commissioni e spedizione: valori reali da TikTok Finanza quando disponibili. Costo cover, tasse e stime si cambiano in Impostazioni → Costi.</p>
+    <p class="mut" style="margin:0">I costi TikTok sono quelli veri di TikTok Finanza. Costo cover, stampa, imballo e tasse si cambiano in Impostazioni → Costi.</p>
   </div>
   <div class="box">
-    <h2>Corrispettivi giorno per giorno</h2>
-    <p class="mut" style="margin:0"><b>Da segnare</b> = importo per i corrispettivi su AdE: vendite TikTok del giorno, sconti pagati da TikTok compresi, spedizione esclusa (è di TikTok). <b>Pagato dai clienti</b> = solo per confronto.</p>
+    <h2>Corrispettivi, vendita per vendita</h2>
+    <p class="mut" style="margin:0">Importo da segnare su AdE per ogni vendita: prezzo della cover, meno gli sconti fatti da te; gli sconti pagati da TikTok restano dentro, la spedizione no. Campioni gratuiti esclusi.</p>
     <div id="corrisp"></div>
   </div>
   <div class="box">
@@ -263,10 +278,11 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
       <button type="button" data-t="auto" aria-pressed="false">Come il dispositivo</button>
     </div>
   </div>
-  <details class="box">
-    <summary style="font-weight:600;cursor:pointer">Costi per i conti</summary>
+  <div class="box">
+    <h2>Costi</h2>
+    <p class="mut" style="margin:0">Cambia un valore e viene salvato subito. Valgono per tutti i conti dell'app.</p>
     <div class="soglie" id="parametri"></div>
-  </details>
+  </div>
   <div class="box">
     <h2>Account</h2>
     <p class="mut" style="margin:0" id="chiSono">–</p>
@@ -340,7 +356,7 @@ async function carica(){
     const [mod,mov,ord,par,sy]=await Promise.all([
       sb.from('fs_scorte').select('slug,nome,soglia,scorta,usate').order('posizione'),
       sb.from('fs_movimenti').select('id,modello,qta,tipo,nota,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
-      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato').order('data',{ascending:false}).limit(1000),
+      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato,tt_det').order('data',{ascending:false}).limit(1000),
       sb.from('fs_parametri').select('key,value,etichetta'),
       sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore,tt_ultimo,tt_esito').eq('id',1).maybeSingle()]);
     S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.par=Object.fromEntries(ok(par).map(r=>[r.key,{v:Number(r.value),e:r.etichetta}]));S.sync=ok(sy);if(S.mod.length)controllaNuovi();
@@ -509,10 +525,51 @@ function ascolta(){
 // ---------- Da stampare ----------
 const righeDi=o=>Array.isArray(o.righe)?o.righe:[];
 const descr=r=>`${r.grafica?esc(r.grafica):'<span class="mut">grafica non indicata</span>'} <span>— ${esc(nome(r.modello))}${r.qta>1?' ×'+Number(r.qta):''}</span>`;
+function econ(o){
+  const P=k=>S.par[k]?.v||0;
+  const q=righeDi(o).reduce((b,r)=>b+Number(r.qta||1),0);
+  const listino=righeDi(o).reduce((b,r)=>b+Number(r.prezzo||16.99)*Number(r.qta||1),0);
+  const campione=o.tt_netto==null&&Number(o.pagato??o.totale??0)===0;
+  const e={q,campione,reale:o.tt_netto!=null,liquidato:!!o.tt_liquidato,pagato:Number(o.totale||0),vendite:0,sconto:0,commissione:0,gmvmax:0,affiliati:0,spedizione:0,altro:0,stima:0};
+  if(o.tt_netto!=null){e.vendite=Number(o.tt_vendite);const d=o.tt_det;
+    if(d){e.sconto=Number(d.sconto_venditore||0);e.commissione=Number(d.commissione||0);e.gmvmax=Number(d.gmvmax||0);e.affiliati=Number(d.affiliati||0);e.spedizione=Number(d.spedizione||0);e.altro=Number(d.altro||0)}
+    else e.altro=Number(o.tt_costi||0)}
+  else if(campione){e.spedizione=P('costo_spedizione');e.stima=1}
+  else{e.vendite=listino;e.commissione=listino*P('commissione_pct')/100;e.spedizione=P('costo_spedizione');e.stima=1}
+  e.tiktok=e.commissione+e.gmvmax+e.affiliati+e.spedizione+e.altro;
+  e.cover=q*P('costo_cover');e.stampa=q*P('costo_stampa');e.imballo=q?P('costo_imballo'):0;e.tasse=e.vendite*P('tasse_pct')/100;
+  e.netto=e.vendite-e.tiktok-e.cover-e.stampa-e.imballo-e.tasse;
+  return e;
+}
 function renderStampa(){
-  const lim=Date.now()-14*864e5;
-  const oo=S.ord.filter(o=>new Date(o.data).getTime()>=lim).sort((a,b)=>String(b.data).localeCompare(String(a.data)));
-  $('stList').innerHTML=oo.map(o=>{const ann=o.stato!=='valido';return `<div class="stp"${ann?' style="opacity:.55"':''}><div class="r"><span class="mut">${esc(ora(o.data))}</span><span class="mut">${ann?'Annullato · tornato in magazzino':esc(o.id)}</span></div><ul${ann?' style="text-decoration:line-through"':''}>${righeDi(o).map(r=>`<li>${descr(r)}</li>`).join('')}</ul></div>`}).join('')||'<p class="mut">Nessun ordine negli ultimi 14 giorni.</p>';
+  const oo=[...S.ord].sort((a,b)=>String(b.data).localeCompare(String(a.data)));
+  let html='',gPrec='';
+  oo.forEach(o=>{
+    const d=new Date(o.data);const g=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
+    if(g!==gPrec){html+=`<div class="giorno">${esc(g)}</div>`;gPrec=g}
+    const ann=o.stato!=='valido';const e=econ(o);const r0=righeDi(o)[0]||{};
+    const titolo=righeDi(o).map(r=>nome(r.modello)+(r.qta>1?' ×'+r.qta:'')).join(', ')||'Ordine';
+    const graf=[...new Set(righeDi(o).map(r=>r.grafica).filter(Boolean))].join(', ')||'Grafica non indicata';
+    const tag=ann?'<span class="tag">Annullato</span>':e.campione?'<span class="tag">Campione</span>':'';
+    const riga=(t,v,b)=>`<div class="voce"><span>${t}</span>${b?'<b>':'<span>'}${v}${b?'</b>':'</span>'}</div>`;
+    const meno=v=>v?eur(-v):'—';
+    let dt='';
+    if(ann)dt=riga('Stato','Annullato · la cover è tornata in magazzino');
+    else{
+      dt+=riga('Pagato dal cliente',eur(e.pagato));
+      if(!e.campione)dt+=riga('Prezzo di vendita',eur(e.vendite+e.sconto))+(e.sconto?riga('Sconto fatto da te',meno(e.sconto)):'')+riga('Da segnare nei corrispettivi',eur(e.vendite),1);
+      dt+=riga('Commissione TikTok',meno(e.commissione))+riga('GMV Max (pubblicità)',meno(e.gmvmax));
+      if(e.affiliati)dt+=riga('Commissione affiliati',meno(e.affiliati));
+      if(e.spedizione)dt+=riga(e.stima?'Spedizione (stima)':'Spedizione',meno(e.spedizione));
+      if(e.altro)dt+=riga('Altri costi TikTok',meno(e.altro));
+      if(e.reale)dt+=riga('Ti versa TikTok',eur(Number(o.tt_netto))+(e.liquidato?' · pagato':' · in attesa'));
+      dt+=riga('Cover, stampa e imballo',meno(e.cover+e.stampa+e.imballo))+riga('Tasse',meno(e.tasse))+riga('Guadagno netto',eur(e.netto),1);
+      if(e.stima)dt+=`<p class="mut" style="margin:6px 0 0">Valori stimati: arrivano quelli veri da TikTok al prossimo aggiornamento.</p>`;
+    }
+    dt+=`<p class="mut" style="margin:6px 0 0;font-size:12px">Ordine ${esc(o.id)} · ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))}</p>`;
+    html+=`<details class="od"${ann?' style="opacity:.55"':''}><summary><div class="w"><div class="t1">${esc(titolo)}${tag}</div><div class="t2">${esc(graf)}</div></div><div class="v">${ann?'—':eur(e.netto)}<small>${ann?'':'netto'}</small></div></summary><div class="dt">${dt}</div></details>`;
+  });
+  $('stList').innerHTML=html?`<div class="box" style="padding-top:4px">${html}</div>`:'<p class="mut">Nessun ordine.</p>';
 }
 
 // ---------- Da riordinare ----------
@@ -543,30 +600,20 @@ function ordiniPeriodo(){
 }
 
 function renderCorrispettivi(){
-  const g={};
-  ordiniPeriodo().forEach(o=>{const d=new Date(o.data).toLocaleDateString('it-IT',{timeZone:'Europe/Rome',day:'2-digit',month:'2-digit',year:'numeric'});const k=new Date(o.data).toLocaleDateString('sv-SE',{timeZone:'Europe/Rome'});
-    const prezzo=righeDi(o).reduce((b,r)=>b+Number(r.prezzo||0)*Number(r.qta||1),0);
-    const lordo=o.tt_vendite!=null?Number(o.tt_vendite):(Number(o.totale)===0?0:prezzo||16.99*righeDi(o).reduce((b,r)=>b+Number(r.qta||1),0));
-    g[k]=g[k]||{d,n:0,l:0,p:0};g[k].n++;g[k].l+=lordo;g[k].p+=Number(o.totale||0)});
-  const ks=Object.keys(g).sort().reverse();let tl=0,tp=0;ks.forEach(k=>{tl+=g[k].l;tp+=g[k].p});
-  $('corrisp').innerHTML=ks.length?`<div class="voce" style="font-weight:600"><span>Giorno</span><span>Da segnare · Pagato dai clienti</span></div>`+ks.map(k=>`<div class="voce"><span>${g[k].d} <span class="mut">(${g[k].n})</span></span><span>${eur(g[k].l)} · ${eur(g[k].p)}</span></div>`).join('')+`<div class="voce"><b>Totale</b><b>${eur(tl)} · ${eur(tp)}</b></div>`:'<p class="mut" style="margin:0">Nessun ordine nel periodo.</p>';
+  const vv=ordiniPeriodo().map(o=>({o,e:econ(o)})).filter(x=>!x.e.campione).sort((a,b)=>String(a.o.data).localeCompare(String(b.o.data)));
+  let tot=0;
+  const righe=vv.map(({o,e})=>{tot+=e.vendite;const d=new Date(o.data);return `<div class="voce"><span>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} <span class="mut">· ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</span></span><b>${eur(e.vendite)}</b></div>`}).join('');
+  $('corrisp').innerHTML=vv.length?righe+`<div class="voce" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Totale (${vv.length} vendite)</span><b>${eur(tot)}</b></div>`:'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>';
 }
 function renderReport(){
   const P=k=>S.par[k]?.v||0;
   const ord=ordiniPeriodo();
-  let pezzi=0,inc=0,fee=0,cov=0,tas=0,reali=0;const voci={};
-  ord.forEach(o=>{
-    const q=righeDi(o).reduce((b,r)=>b+Number(r.qta||1),0);const t=Number(o.pagato??o.totale??0);
-    pezzi+=q;inc+=t;cov+=q*P('costo_cover');tas+=t*P('tasse_pct')/100;
-    if(o.tt_netto!=null){reali++;inc+=Number(o.tt_vendite)-t;tas+=(Number(o.tt_vendite)-t)*P('tasse_pct')/100;fee+=Number(o.tt_costi);const k=o.tt_liquidato?'Commissioni e spedizione TikTok':'Commissioni e spedizione TikTok (non ancora liquidate)';voci[k]=(voci[k]||0)+Number(o.tt_costi)}
-    else if(o.commissioni!=null){reali++;fee+=Number(o.commissioni);(o.commissioni_det||[]).forEach(c=>{const k=c.nome||c.tipo||'Commissione';voci[k]=(voci[k]||0)+Number(c.importo||0)})}
-    else if(t===0){reali++;const sp=P('costo_spedizione');fee+=sp;voci['Campioni gratuiti (spedizione stimata)']=(voci['Campioni gratuiti (spedizione stimata)']||0)+sp}
-    else{const c=t*P('commissione_pct')/100,sp=P('costo_spedizione');fee+=c+sp;voci['Commissioni stimate ('+P('commissione_pct')+'%)']=(voci['Commissioni stimate ('+P('commissione_pct')+'%)']||0)+c;voci['Spedizione stimata']=(voci['Spedizione stimata']||0)+sp}
-  });
-  const net=inc-fee-cov-tas;
-  $('conti').innerHTML=`<div class="c"><div class="big">${ord.length}</div><div class="mut">ordini</div></div><div class="c"><div class="big">${pezzi}</div><div class="mut">cover vendute</div></div><div class="c"><div class="big">${eur(inc)}</div><div class="mut">incasso</div></div><div class="c net"><div class="big">${eur(net)}</div><div class="mut">guadagno netto</div></div>`;
-  const fonte=!ord.length?'':reali===ord.length?'Incasso e commissioni presi da TikTok Seller Center (Finanza); campioni gratuiti con spedizione stimata.':reali?`${reali} ordini su ${ord.length} con i valori di TikTok Finanza, gli altri stimati.`:'Valori stimati: arrivano quelli veri quando FormShield Sync legge TikTok Finanza.';
-  $('contiVoci').innerHTML=Object.entries(voci).map(([t,v])=>`<div class="voce"><span>${esc(t)}</span><span>${eur(-v)}</span></div>`).join('')+`<div class="voce"><span>Cover (${eur(P('costo_cover'))} l'una)</span><span>${eur(-cov)}</span></div><div class="voce"><span>Tasse (${P('tasse_pct')}%)</span><span>${eur(-tas)}</span></div>`+(ord.length?`<div class="voce"><span>Netto medio per ordine</span><b>${eur(net/ord.length)}</b></div><p class="mut" style="margin:4px 0 0">${esc(fonte)}</p>`:'');
+  const T={q:0,vendite:0,commissione:0,gmvmax:0,affiliati:0,spedizione:0,altro:0,cover:0,stampa:0,imballo:0,tasse:0,netto:0,stime:0,attesa:0};
+  ord.forEach(o=>{const e=econ(o);for(const k of Object.keys(T))if(k in e)T[k]+=Number(e[k]);if(e.stima&&!e.campione)T.stime++;if(e.reale&&!e.liquidato)T.attesa++});
+  $('conti').innerHTML=`<div class="c"><div class="big">${ord.length}</div><div class="mut">ordini</div></div><div class="c"><div class="big">${T.q}</div><div class="mut">cover vendute</div></div><div class="c"><div class="big">${eur(T.vendite)}</div><div class="mut">incasso</div></div><div class="c net"><div class="big">${eur(T.netto)}</div><div class="mut">guadagno netto</div></div>`;
+  const r=(t,v)=>v?`<div class="voce"><span>${t}</span><span>${eur(-v)}</span></div>`:'';
+  const fonte=!ord.length?'':T.stime?`${T.stime} ordini ancora stimati: i valori veri arrivano dal prossimo aggiornamento TikTok.`:T.attesa?'Valori di TikTok Finanza; alcuni ordini non sono ancora stati pagati da TikTok.':'Valori di TikTok Finanza.';
+  $('contiVoci').innerHTML=r('Commissione TikTok',T.commissione)+r('GMV Max (pubblicità)',T.gmvmax)+r('Commissione affiliati',T.affiliati)+r('Spedizione',T.spedizione)+r('Altri costi TikTok',T.altro)+r(`Cover (${eur(P('costo_cover'))} l'una)`,T.cover)+r('Stampa',T.stampa)+r('Imballo',T.imballo)+r(`Tasse (${P('tasse_pct')}%)`,T.tasse)+(ord.length?`<div class="voce"><span>Netto medio per ordine</span><b>${eur(T.netto/ord.length)}</b></div><p class="mut" style="margin:4px 0 0">${esc(fonte)}</p>`:'');
   const g={},m={};
   ord.forEach(o=>righeDi(o).forEach(r=>{const q=Number(r.qta||1);g[r.grafica||'Grafica non indicata']=(g[r.grafica||'Grafica non indicata']||0)+q;m[nome(r.modello)]=(m[nome(r.modello)]||0)+q}));
   const rk=(obj)=>{const e=Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,10);const max=Math.max(1,...e.map(x=>x[1]));return e.map(([k,v])=>`<div class="rw"><div class="t"><span>${esc(k)}</span><b>${v}</b></div><div class="bar"><i style="width:${v/max*100}%"></i></div></div>`).join('')||'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>'};
@@ -586,7 +633,8 @@ $('ttBtn').addEventListener('click',()=>{
 // ---------- Parametri costi ----------
 function renderParametri(){
   if(document.activeElement?.closest('#parametri'))return;
-  $('parametri').innerHTML=Object.entries(S.par).map(([k,x])=>`<label><span>${esc(x.e||k)}</span><input type="number" step="0.01" min="0" data-par="${esc(k)}" value="${x.v}"></label>`).join('');
+  const ordine=['costo_cover','costo_stampa','costo_imballo','tasse_pct','scorta_obiettivo','commissione_pct','costo_spedizione'];
+  $('parametri').innerHTML=Object.entries(S.par).sort((a,b)=>(ordine.indexOf(a[0])+99)%99-(ordine.indexOf(b[0])+99)%99).map(([k,x])=>`<label><span>${esc(x.e||k)}</span><input type="number" step="0.01" min="0" data-par="${esc(k)}" value="${x.v}"></label>`).join('');
 }
 $('parametri').addEventListener('change',async e=>{const k=e.target.dataset.par;if(!k)return;const v=Number(e.target.value);if(!(v>=0))return;
   try{ok(await sb.from('fs_parametri').update({value:v}).eq('key',k));S.par[k].v=v;renderReport();renderRiordino();toast('Salvato')}catch(err){toast('Non salvato')}});
