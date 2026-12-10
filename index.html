@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210050117">
+<meta name="fs-version" content="20261210050250">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -158,6 +158,12 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 .stp li span{font-weight:400;color:var(--mut)}
 .riep{display:grid;gap:4px}
 .riep div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:4px 0}
+.seg{display:flex;gap:2px;padding:3px;border:1px solid var(--line);border-radius:12px}
+.seg button{flex:1 1 0;min-width:0;min-height:34px;padding:0 2px;font-size:13px;font-weight:600;border:0;border-radius:9px;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.seg button[aria-pressed=true]{background:var(--ink,#f3ece6);color:var(--bg,#120d0b)}
+.date-pers[hidden]{display:none}
+.date-pers label{min-width:0}
+.date-pers input{width:100%;min-width:0;box-sizing:border-box}
 .periodo{display:flex;gap:6px;flex-wrap:wrap}
 .date-pers{display:flex;gap:10px;margin-top:8px}
 .date-pers label{flex:1;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut,#a89a88)}
@@ -206,13 +212,13 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 
 <section class="view" id="v-report" hidden>
   <h2 style="font-size:26px;margin-bottom:10px">Report</h2>
-  <div class="periodo" id="periodo">
+  <div class="seg" id="periodo">
     <button type="button" data-p="oggi" aria-pressed="false">Oggi</button>
     <button type="button" data-p="ieri" aria-pressed="false">Ieri</button>
-    <button type="button" data-p="7" aria-pressed="true">7 giorni</button>
-    <button type="button" data-p="30" aria-pressed="false">30 giorni</button>
+    <button type="button" data-p="7" aria-pressed="true">7 gg</button>
+    <button type="button" data-p="30" aria-pressed="false">30 gg</button>
     <button type="button" data-p="tutto" aria-pressed="false">Tutto</button>
-    <button type="button" data-p="date" aria-pressed="false">Date…</button>
+    <button type="button" data-p="date" aria-pressed="false" aria-label="Scegli le date"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></button>
   </div>
   <div class="date-pers" id="datePers" hidden>
     <label>Dal <input type="date" id="dDa"></label>
