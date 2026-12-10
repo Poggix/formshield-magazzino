@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210182546">
+<meta name="fs-version" content="20261210183755">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -293,6 +293,19 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 
 <section class="view" id="v-impostazioni" hidden>
   <h2 style="font-size:26px;margin-bottom:10px">Impostazioni</h2>
+  <div class="box">
+    <h2>Suono cassa sul telefono (Bark)</h2>
+    <p class="mut" style="margin:0" id="barkInfo">Con l'app gratuita Bark le notifiche degli ordini arrivano con il suono della cassa, anche ad app chiusa.</p>
+    <details><summary style="font-weight:600;cursor:pointer">Come si attiva (una volta sola)</summary><ol class="mut" style="margin:6px 0 0;padding-left:18px">
+      <li>Installa <b>Bark</b> dall'App Store e consenti le notifiche.</li>
+      <li>In Bark vai nella sezione dei suoni e carica il file <b>cassa.caf</b> (deve chiamarsi proprio cassa).</li>
+      <li>Nella schermata principale di Bark copia il tuo link (inizia con https://api.day.app/…).</li>
+      <li>Incollalo qui sotto, tocca <b>Salva</b> e poi <b>Prova</b>.</li>
+    </ol></details>
+    <input type="url" id="barkUrl" placeholder="https://api.day.app/la-tua-chiave" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:100%;min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;padding:0 10px;font:inherit;box-sizing:border-box">
+    <div style="display:flex;gap:8px"><button type="button" id="barkSalva" style="flex:1">Salva</button><button type="button" class="ghost" id="barkProva" style="flex:1">Prova</button></div>
+    <button type="button" class="ghost" id="barkTogli" hidden>Disattiva Bark (torna alle notifiche dell'app)</button>
+  </div>
   <div class="box">
     <h2>Notifiche</h2>
     <p class="mut" style="margin:0" id="pushInfo">Ricevi un avviso su questo dispositivo a ogni nuovo ordine TikTok (e se un ordine viene annullato).</p>
@@ -585,7 +598,7 @@ function ascolta(){
   if(canale)return;
   canale=sb.channel('fs-eventi').on('postgres_changes',{event:'INSERT',schema:'public',table:'fs_eventi'},p=>{
     const tag=String(p.new?.tag||'');
-    if(!document.hidden&&suonoOn()&&(tag==='test'||tag.startsWith('ordine-'))){ultimoSuono=Date.now();setTimeout(cassa,700)}
+    if(!document.hidden&&!S.bark&&suonoOn()&&(tag==='test'||tag.startsWith('ordine-'))){ultimoSuono=Date.now();setTimeout(cassa,700)}
     toast(p.new?.titolo||'Nuovo evento');carica();
   }).subscribe();
 }
@@ -750,6 +763,17 @@ $('shOk').addEventListener('click',async()=>{
 });
 
 $('senzaBox').addEventListener('click',()=>{document.querySelector('nav button[data-v=stampa]')?.click();setTimeout(()=>{const el=document.querySelector('.od.senzacover');if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'center'})}},150)});
+
+// ---------- Bark ----------
+S.bark=false;
+async function barkStato(){try{S.bark=!!ok(await sb.rpc('fs_bark_stato'))}catch(_){S.bark=false}
+  $('barkInfo').textContent=S.bark?'✓ Bark attivo: le notifiche arrivano dall’app Bark, con il suono della cassa per gli ordini. Il link salvato non si mostra per sicurezza.':'Con l’app gratuita Bark le notifiche degli ordini arrivano con il suono della cassa, anche ad app chiusa.';
+  $('barkTogli').hidden=!S.bark}
+$('barkSalva').addEventListener('click',async()=>{const u=$('barkUrl').value.trim();if(!u){toast('Incolla prima il link di Bark');return}
+  try{ok(await sb.rpc('fs_bark_salva',{p_url:u}));$('barkUrl').value='';toast('Bark collegato');await barkStato()}catch(e){toast(e?.message||String(e))}});
+$('barkProva').addEventListener('click',async()=>{try{ok(await sb.rpc('fs_test_notifica'));toast(S.bark?'Prova inviata a Bark: deve suonare la cassa':'Prova inviata')}catch(e){toast('Non inviata: '+(e?.message||e))}});
+$('barkTogli').addEventListener('click',async()=>{if(!confirm('Disattivare Bark e tornare alle notifiche dell’app?'))return;try{ok(await sb.rpc('fs_bark_salva',{p_url:''}));toast('Bark disattivato');await barkStato()}catch(e){toast(e?.message||String(e))}});
+setTimeout(barkStato,2500);
 // ---------- Parametri costi ----------
 function renderParametri(){
   if(document.activeElement?.closest('#parametri'))return;
