@@ -1,14 +1,15 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="it" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<script>try{const t=localStorage.getItem("fs-tema")||"dark";if(t==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",t)}catch(_){}</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261209074343">
+<meta name="fs-version" content="20261210033724">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -254,6 +255,14 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <summary style="font-weight:600;cursor:pointer">Soglie di riordino</summary>
     <div class="soglie" id="soglie"></div>
   </details>
+  <div class="box">
+    <h2>Aspetto</h2>
+    <div class="periodo" id="tema">
+      <button type="button" data-t="dark" aria-pressed="false">Scuro</button>
+      <button type="button" data-t="light" aria-pressed="false">Chiaro</button>
+      <button type="button" data-t="auto" aria-pressed="false">Come il dispositivo</button>
+    </div>
+  </div>
   <details class="box">
     <summary style="font-weight:600;cursor:pointer">Costi per i conti</summary>
     <div class="soglie" id="parametri"></div>
@@ -567,6 +576,11 @@ function renderParametri(){
 }
 $('parametri').addEventListener('change',async e=>{const k=e.target.dataset.par;if(!k)return;const v=Number(e.target.value);if(!(v>=0))return;
   try{ok(await sb.from('fs_parametri').update({value:v}).eq('key',k));S.par[k].v=v;renderReport();renderRiordino();toast('Salvato')}catch(err){toast('Non salvato')}});
+
+// tema
+function segnaTema(){let t='dark';try{t=localStorage.getItem('fs-tema')||'dark'}catch(_){}document.querySelectorAll('#tema button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t?'true':'false'))}
+$('tema').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(!b)return;const t=b.dataset.t;try{localStorage.setItem('fs-tema',t)}catch(_){}if(t==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',t);segnaTema()});
+segnaTema();
 sb.auth.onAuthStateChange((ev,session)=>{ if(session)avvia(); else { $('login').hidden=false; clearInterval(timer); } });
 }
 </script>
