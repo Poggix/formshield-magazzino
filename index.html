@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210034245">
+<meta name="fs-version" content="20261210035002">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -299,7 +299,9 @@ const ok=r=>{if(r.error)throw new Error(r.error.message);return r.data};
 
 document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()=>{
   document.querySelectorAll('nav button').forEach(x=>x.removeAttribute('aria-current'));b.setAttribute('aria-current','page');
-  document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+b.dataset.v);window.scrollTo(0,0)}));
+  document.querySelectorAll('.view').forEach(v=>v.hidden=v.id!=='v-'+b.dataset.v);window.scrollTo(0,0);
+  try{sessionStorage.setItem('fs-vista',b.dataset.v)}catch(_){}}));
+try{const vv=sessionStorage.getItem('fs-vista');if(vv&&vv!=='scorte')document.querySelector('nav button[data-v="'+vv+'"]')?.click()}catch(_){}
 
 const nome=k=>S.mod.find(m=>m.slug===k)?.nome||k;
 const ora=d=>d?new Date(d).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
