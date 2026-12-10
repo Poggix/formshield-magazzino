@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210043138">
+<meta name="fs-version" content="20261210043354">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -213,6 +213,7 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <button type="button" id="syncBtn">Sincronizza ora</button>
     <p class="mut" id="syncInfo" style="margin:0">–</p>
     <p class="mut" id="ttInfo" style="margin:0">–</p>
+    <button type="button" class="ghost" id="ttBtn">Aggiorna conti da TikTok</button>
     <details><summary style="font-weight:600;cursor:pointer">Ultimi ordini</summary><div id="ordList" class="mut">–</div></details>
   </div>
   <details class="box">
@@ -573,6 +574,14 @@ function renderReport(){
 }
 
 
+
+// ---------- Aggiorna conti da TikTok (apre Seller Center in Safari: lo script FormShield Sync fa il resto) ----------
+$('ttBtn').addEventListener('click',()=>{
+  const u='https://seller-it.tiktok.com/finance/bills?tab=on-hold';
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  if(ios)location.href='x-safari-'+u; else window.open(u,'_blank');
+  setTimeout(()=>carica(),20000);setTimeout(()=>carica(),45000);
+});
 // ---------- Parametri costi ----------
 function renderParametri(){
   if(document.activeElement?.closest('#parametri'))return;
