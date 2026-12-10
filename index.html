@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210064330">
+<meta name="fs-version" content="20261210173022">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -548,6 +548,16 @@ function ascolta(){
 // ---------- Da stampare ----------
 const righeDi=o=>Array.isArray(o.righe)?o.righe:[];
 const descr=r=>`${r.grafica?esc(r.grafica):'<span class="mut">grafica non indicata</span>'} <span>— ${esc(nome(r.modello))}${r.qta>1?' ×'+Number(r.qta):''}</span>`;
+let _mediaTT=null,_mediaKey='';
+function mediaTT(){
+  // media dei costi TikTok veri (in % sul prezzo) degli ultimi 30 giorni: serve per stimare gli ordini non ancora letti da TikTok
+  const key=S.ord.length+'|'+S.ord.filter(o=>o.tt_det).length;if(key===_mediaKey)return _mediaTT;_mediaKey=key;
+  const lim=Date.now()-30*864e5;const r=S.ord.filter(o=>o.tt_det&&Number(o.tt_vendite)>0&&new Date(o.data).getTime()>=lim);
+  if(r.length<3){_mediaTT=null;return null}
+  const tot=r.reduce((a,o)=>a+Number(o.tt_vendite),0),m={commissione:0,gmvmax:0,affiliati:0,spedizione:0,altro:0};
+  r.forEach(o=>{for(const k in m)m[k]+=Number(o.tt_det[k]||0)});for(const k in m)m[k]/=tot;
+  _mediaTT=m;return m;
+}
 function econ(o){
   const P=k=>S.par[k]?.v||0;
   const q=righeDi(o).reduce((b,r)=>b+Number(r.qta||1),0);
@@ -558,7 +568,9 @@ function econ(o){
     if(d){e.sconto=Number(d.sconto_venditore||0);e.commissione=Number(d.commissione||0);e.gmvmax=Number(d.gmvmax||0);e.affiliati=Number(d.affiliati||0);e.spedizione=Number(d.spedizione||0);e.altro=Number(d.altro||0)}
     else e.altro=Number(o.tt_costi||0)}
   else if(campione){e.spedcamp=P('costo_spedizione');e.stima=1}
-  else{e.vendite=listino;e.commissione=listino*P('commissione_pct')/100;e.spedizione=P('costo_spedizione');e.stima=1}
+  else{e.vendite=listino;e.stima=1;const M=mediaTT();
+    if(M){e.commissione=listino*M.commissione;e.gmvmax=listino*M.gmvmax;e.affiliati=listino*M.affiliati;e.spedizione=listino*M.spedizione;e.altro=listino*M.altro}
+    else{e.commissione=listino*P('commissione_pct')/100;e.spedizione=P('costo_spedizione')}}
   e.tiktok=e.commissione+e.gmvmax+e.affiliati+e.spedizione+e.spedcamp+e.altro;
   e.cover=q*P('costo_cover');e.stampa=q*P('costo_stampa');e.imballo=q?P('costo_imballo'):0;e.tasse=e.vendite*P('tasse_pct')/100;
   e.netto=e.vendite-e.tiktok-e.cover-e.stampa-e.imballo-e.tasse;
@@ -588,7 +600,7 @@ function renderStampa(){
       if(e.altro)dt+=riga('Altri costi TikTok',meno(e.altro));
       if(e.reale)dt+=riga('Ti versa TikTok',eur(Number(o.tt_netto))+(e.liquidato?' · pagato':' · in attesa'));
       dt+=riga('Cover, stampa e imballo',meno(e.cover+e.stampa+e.imballo))+riga('Tasse',meno(e.tasse))+riga('Guadagno netto',eur(e.netto),1);
-      if(e.stima)dt+=`<p class="mut" style="margin:6px 0 0">Valori stimati: arrivano quelli veri da TikTok al prossimo aggiornamento.</p>`;
+      if(e.stima)dt+=`<p class="mut" style="margin:6px 0 0">~ = stima basata sulla media dei tuoi ordini. I valori veri arrivano quando apri Seller Center (Safari su iPhone o Chrome sul PC).</p>`;
     }
     dt+=`<p class="mut" style="margin:6px 0 0;font-size:12px">Ordine ${esc(o.id)} · ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))}</p>`;
     const meta=['#'+String(o.id).slice(-6),o.cliente?'@'+o.cliente:''].filter(Boolean).join(' · ');
