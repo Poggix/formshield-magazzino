@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210040700">
+<meta name="fs-version" content="20261210041041">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -207,6 +207,7 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <p class="mut" style="margin:0">Arrivano da soli: TikTok → Base.com → magazzino, ogni 2 minuti.</p>
     <button type="button" id="syncBtn">Sincronizza ora</button>
     <p class="mut" id="syncInfo" style="margin:0">–</p>
+    <p class="mut" id="ttInfo" style="margin:0">–</p>
     <details><summary style="font-weight:600;cursor:pointer">Ultimi ordini</summary><div id="ordList" class="mut">–</div></details>
   </div>
   <details class="box">
@@ -228,6 +229,17 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 
 <section class="view" id="v-impostazioni" hidden>
   <h2 style="font-size:26px;margin-bottom:10px">Impostazioni</h2>
+  <div class="box">
+    <h2>Finanza TikTok da iPhone</h2>
+    <p class="mut" style="margin:0">Il PC aggiorna da solo commissioni e netto (estensione FormShield Sync). Se il PC è spento puoi farlo da iPhone: copia il segnalibro, crealo in Safari, poi apri Seller Center e toccalo.</p>
+    <button type="button" id="bmCopia">Copia segnalibro "FormShield Sync"</button>
+    <details><summary style="font-weight:600;cursor:pointer">Come si installa (una volta sola)</summary><ol class="mut" style="margin:6px 0 0;padding-left:18px">
+      <li>Tocca il pulsante qui sopra: il codice viene copiato.</li>
+      <li>In Safari apri una pagina qualsiasi, tocca il pulsante Condividi e scegli <b>Aggiungi segnalibro</b>, poi salva.</li>
+      <li>Apri i Segnalibri, tieni premuto quello nuovo e tocca <b>Modifica</b>: nel nome scrivi <b>FormShield Sync</b>, nell'indirizzo cancella tutto e incolla.</li>
+      <li>Per usarlo: in Safari apri <b>seller-it.tiktok.com</b>, accedi, poi apri i Segnalibri e tocca <b>FormShield Sync</b>. Compare un messaggio con il risultato.</li>
+    </ol></details>
+  </div>
   <div class="box">
     <h2>Notifiche</h2>
     <p class="mut" style="margin:0" id="pushInfo">Ricevi un avviso su questo dispositivo a ogni nuovo ordine TikTok (e se un ordine viene annullato).</p>
@@ -321,6 +333,7 @@ function render(){
   const tag={carico:'Carico',uso:'Uscita',ordine:'Ordine',annullo:'Annullato',rettifica:'Conteggio'};
   $('log').innerHTML=S.mov.map(x=>`<div class="mov"><div class="r"><span class="mut">${esc(ora(x.created_at))} <span class="tag${x.tipo==='annullo'?' x':''}">${tag[x.tipo]||esc(x.tipo)}</span></span><span class="q${x.qta<0?' neg':''}">${x.qta>0?'+':''}${x.qta}</span></div><div>${esc(nome(x.modello))}${x.nota?' · '+esc(x.nota):''}</div>${x.tipo==='ordine'||x.tipo==='annullo'?'':`<button class="ghost del" data-del="${Number(x.id)}">Elimina</button>`}</div>`).join('')||'<p class="mut">Ancora nessun movimento.</p>';
   const sy=S.sync;
+  if(sy)$('ttInfo').textContent=sy.tt_ultimo?`Finanza TikTok aggiornata ${ora(sy.tt_ultimo)} · ${sy.tt_esito||''}`:'Finanza TikTok: mai aggiornata';
   if(sy)$('syncInfo').textContent=sy.ultimo_errore?`Ultimo tentativo ${ora(sy.ultimo_sync)||'mai'}: errore, ${sy.ultimo_errore}`:`Ultima sincronizzazione ${ora(sy.ultimo_sync)||'mai'} · ${sy.ultimo_esito||''}`;
   renderStampa();renderRiordino();renderReport();renderParametri();
   $('ordList').innerHTML=S.ord.slice(0,30).map(o=>`<div class="mov"><div class="r"><span class="mut">${esc(ora(o.data))} ${o.stato==='annullato'?'<span class="tag x">Annullato</span>':'<span class="tag">Valido</span>'}</span><span class="mut">${esc(o.id)}</span></div><div>${(Array.isArray(o.righe)?o.righe:[]).map(r=>esc(nome(r.modello))+(r.qta>1?' ×'+Number(r.qta):'')).join(', ')||'<span class="mut">modello non riconosciuto</span>'}</div></div>`).join('')||'Nessun ordine ancora.';
@@ -334,7 +347,7 @@ async function carica(){
       sb.from('fs_movimenti').select('id,modello,qta,tipo,nota,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
       sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato').order('data',{ascending:false}).limit(1000),
       sb.from('fs_parametri').select('key,value,etichetta'),
-      sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore').eq('id',1).maybeSingle()]);
+      sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore,tt_ultimo,tt_esito').eq('id',1).maybeSingle()]);
     S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.par=Object.fromEntries(ok(par).map(r=>[r.key,{v:Number(r.value),e:r.etichetta}]));S.sync=ok(sy);if(S.mod.length)controllaNuovi();
     if(!S.mod.length)$('stato').textContent='Account non autorizzato a vedere il magazzino.';
     else $('stato').textContent='Aggiornato '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
@@ -554,6 +567,16 @@ function renderReport(){
   $('rkGraf').innerHTML=rk(g);$('rkMod').innerHTML=rk(m);
 }
 
+
+// ---------- Segnalibro iPhone ----------
+$('bmCopia').addEventListener('click',async()=>{
+  try{
+    const k=ok(await sb.rpc('fs_chiave_estensione'));if(!k)throw new Error('chiave non disponibile');
+    const code="(async()=>{try{if(!/seller-it\\.tiktok\\.com/.test(location.host)){alert('Apri prima seller-it.tiktok.com');return}const s='7495084499399116284',o=[];for(let f=0;f<2000;f+=50){const j=await (await fetch('/api/v1/pay/statement/order/list?locale=it-IT&language=it-IT&oec_seller_id='+s+'&seller_id='+s+'&aid=4068&app_name=i18n_ecom_shop&device_platform=web&timezone_name=Europe%2FRome&pagination_type=1&from='+f+'&size=50&terminal_type=1&page_type=10&settlement_status=0&need_total_amount=false&no_need_sku_record=true&statement_version=1',{credentials:'include'})).json();if(j.code!==0){alert('TikTok: '+(j.message||j.code));return}const l=j.data&&j.data.order_records||[];l.forEach(x=>{if(x.trade_type===1)o.push({id:x.trade_order_id,vendite:+x.earning_amount.amount,costi:-x.fees.amount,netto:+x.settlement_amount.amount,liquidato:+x.settlement_status!==1})});if(l.length<50)break}const r=await (await fetch('https://omovacbvfhmtjqrrgszx.supabase.co/functions/v1/fs-tiktok',{method:'POST',headers:{'content-type':'application/json','x-fs-key':'"+k+"'},body:JSON.stringify({ordini:o})})).json();alert(r.ok?'FormShield: '+r.esito:'Errore: '+r.errore)}catch(e){alert('Errore: '+e.message)}})()";
+    await navigator.clipboard.writeText('javascript:'+encodeURIComponent(code).replace(/%28/g,'(').replace(/%29/g,')'));
+    toast('Segnalibro copiato');
+  }catch(e){toast('Non copiato: '+(e?.message||e))}
+});
 // ---------- Parametri costi ----------
 function renderParametri(){
   if(document.activeElement?.closest('#parametri'))return;
