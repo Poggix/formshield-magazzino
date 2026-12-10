@@ -1,6 +1,7 @@
 // FormShield Sync — codice di lettura condiviso, caricato ogni volta dall'estensione Chrome e dallo script iPhone.
 // Non contiene chiavi: le chiavi restano solo nell'estensione e nello script installati.
 // FormShield: legge da TikTok Seller Center (stessa origine, con il tuo accesso) vendite, costi e netto per ordine
+const FS_CODICE = '2026-12-11.1'; // versione del codice: compare nell'app dopo ogni sincronizzazione
 async function fsLeggiFinanza() {
   const sid = '7495084499399116284';
   const q = 'locale=it-IT&language=it-IT&oec_seller_id=' + sid + '&seller_id=' + sid + '&aid=4068&app_name=i18n_ecom_shop&device_platform=web&timezone_name=Europe%2FRome';
@@ -32,6 +33,7 @@ async function fsLeggiFinanza() {
     const per = new Map(ordini.map(o => [String(o.id), o]));
     for (const [id, cliente] of nomi) { const o = per.get(id); if (o) o.cliente = cliente; else ordini.push({ id, cliente }); }
   } catch (_) {}
+  ordini.forEach(o => { o.v = FS_CODICE; });
   return ordini;
 }
 async function fsLeggiClienti(base, q) {
