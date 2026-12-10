@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210045935">
+<meta name="fs-version" content="20261210050012">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -159,6 +159,9 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 .riep{display:grid;gap:4px}
 .riep div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px dashed var(--line);padding:4px 0}
 .periodo{display:flex;gap:6px;flex-wrap:wrap}
+.date-pers{display:flex;gap:10px;margin-top:8px}
+.date-pers label{flex:1;display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut,#a89a88)}
+.date-pers input{min-height:40px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);padding:0 10px;font:inherit;color-scheme:light dark}
 .periodo button{min-height:38px;padding:0 14px;font-size:14px}
 .periodo button[aria-pressed=false]{background:transparent;color:var(--ink);border-color:var(--line)}
 .conti{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -205,9 +208,15 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
   <h2 style="font-size:26px;margin-bottom:10px">Report</h2>
   <div class="periodo" id="periodo">
     <button type="button" data-p="oggi" aria-pressed="false">Oggi</button>
+    <button type="button" data-p="ieri" aria-pressed="false">Ieri</button>
     <button type="button" data-p="7" aria-pressed="true">7 giorni</button>
     <button type="button" data-p="30" aria-pressed="false">30 giorni</button>
     <button type="button" data-p="tutto" aria-pressed="false">Tutto</button>
+    <button type="button" data-p="date" aria-pressed="false">Date…</button>
+  </div>
+  <div class="date-pers" id="datePers" hidden>
+    <label>Dal <input type="date" id="dDa"></label>
+    <label>Al <input type="date" id="dA"></label>
   </div>
   <div class="box" style="margin-top:10px">
     <h2>Conti</h2>
@@ -599,13 +608,16 @@ $('roCopia').addEventListener('click',async()=>{
 
 // ---------- Report: conti e classifiche ----------
 let periodo='7';
-$('periodo').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;periodo=b.dataset.p;document.querySelectorAll('#periodo button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));renderReport()});
+$('periodo').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;periodo=b.dataset.p;document.querySelectorAll('#periodo button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));$('datePers').hidden=periodo!=='date';if(periodo==='date'&&!$('dDa').value){const t=new Date().toLocaleDateString('sv-SE');$('dA').value=t;$('dDa').value=new Date(Date.now()-6*864e5).toLocaleDateString('sv-SE')}renderReport()});
+['dDa','dA'].forEach(id=>$(id).addEventListener('change',()=>renderReport()));
 const eur=x=>(Number(x)||0).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 function ordiniPeriodo(){
-  const now=new Date();let da=0;
-  if(periodo==='oggi'){const d=new Date();d.setHours(0,0,0,0);da=d.getTime()}
+  const now=new Date();let da=0,a=Infinity;const mezz=d=>{d.setHours(0,0,0,0);return d.getTime()};
+  if(periodo==='oggi')da=mezz(new Date());
+  else if(periodo==='ieri'){a=mezz(new Date());da=a-864e5}
+  else if(periodo==='date'){const x=$('dDa').value,y=$('dA').value;if(x)da=mezz(new Date(x+'T00:00'));if(y)a=mezz(new Date(y+'T00:00'))+864e5}
   else if(periodo!=='tutto')da=now.getTime()-Number(periodo)*86400000;
-  return S.ord.filter(o=>o.stato==='valido'&&new Date(o.data).getTime()>=da);
+  return S.ord.filter(o=>{const t=new Date(o.data).getTime();return o.stato==='valido'&&t>=da&&t<a});
 }
 
 function renderCorrispettivi(){
