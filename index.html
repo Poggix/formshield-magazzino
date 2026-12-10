@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210182332">
+<meta name="fs-version" content="20261210182546">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -206,8 +206,18 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 .od .vn{color:light-dark(#0a7a3d,#4ade80)}
 .od .vn.neg{color:var(--red)}
 .od .t3 .tag{margin:0 6px 0 0;opacity:1}
-.cusata{display:flex;flex-direction:column;gap:4px;margin:8px 0 2px;font-size:13px;color:var(--mut)}
-.cusata select{min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-size:14px;padding:0 8px}
+.cusata{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 2px;font-size:14px}
+.cusata button{min-height:34px;padding:0 14px;font-size:14px}
+.sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
+.sheet[hidden]{display:none}
+.shbox{background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:18px 18px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));max-height:80vh;display:flex;flex-direction:column;gap:10px}
+.shhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.shhead button{min-height:36px;width:36px;padding:0}
+.shlista{overflow:auto;display:flex;flex-direction:column;gap:4px}
+.shm{display:flex;justify-content:space-between;align-items:center;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:inherit;font:inherit;font-size:15px;text-align:left}
+.shm small{font-size:11px;opacity:.6;margin-left:6px}
+.shm.sel{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.shm .neg{color:var(--red);font-weight:700}
 .senza{display:block;width:100%;margin-top:10px;text-align:left;background:light-dark(#fde5df,#3a140b);color:var(--red);border:1px solid var(--red);border-radius:12px;padding:10px 12px;font:inherit;font-size:14px;font-weight:600;line-height:1.35;min-height:0}
 .senza small{display:block;font-weight:400;color:var(--ink);opacity:.8;margin-top:2px}
 .tag.rosso{border-color:var(--red);color:var(--red)}
@@ -335,6 +345,13 @@ nav button svg{width:24px;height:24px}
 nav button[aria-current=page]{color:var(--ink)}
 nav button[aria-current=page] span{font-weight:700}
 </style>
+<div class="sheet" id="sheet" hidden>
+  <div class="shbox" role="dialog" aria-modal="true" aria-labelledby="shTitolo">
+    <div class="shhead"><div><b id="shTitolo"></b><p class="mut" id="shSotto" style="margin:2px 0 0;font-size:13px"></p></div><button type="button" class="ghost" id="shChiudi" aria-label="Chiudi">✕</button></div>
+    <div class="shlista" id="shLista"></div>
+    <button type="button" id="shOk" hidden>Conferma</button>
+  </div>
+</div>
 <nav aria-label="Sezioni">
   <button data-v="scorte" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Scorte</span></button>
   <button data-v="carico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg><span>Carico</span></button>
@@ -606,7 +623,7 @@ function econ(o){
 }
 function renderStampa(){
   const oo=[...S.ord].sort((a,b)=>String(b.data).localeCompare(String(a.data)));
-  const gruppi=[];let gPrec='';const SC=ordiniSenzaCover();
+  const aperti=new Set([...document.querySelectorAll('#stList details[open]')].map(d=>d.dataset.id));const gruppi=[];let gPrec='';const SC=ordiniSenzaCover();
   oo.forEach(o=>{
     const d=new Date(o.data);const g=d.toLocaleDateString('it-IT',{weekday:'short',day:'numeric',month:'short'}).replace(/\./g,'');
     if(g!==gPrec){gruppi.push({g,h:'',n:0,net:0,inc:0});gPrec=g}const G=gruppi[gruppi.length-1];
@@ -631,12 +648,12 @@ function renderStampa(){
       dt+=riga('Cover, stampa e imballo',meno(e.cover+e.stampa+e.imballo))+riga('Tasse',meno(e.tasse))+riga('Guadagno netto',eur(e.netto),1);
       if(e.stima)dt+=`<p class="mut" style="margin:6px 0 0">~ = stima basata sulla media dei tuoi ordini. I valori veri arrivano quando apri Seller Center (Safari su iPhone o Chrome sul PC).</p>`;
     }
-    if(!ann)righeDi(o).forEach(r=>{const u=r.usata||r.modello;dt+=`<label class="cusata"><span>Cover usata${righeDi(o).length>1?' per '+esc(nome(r.modello)):''}</span><select data-ord="${esc(o.id)}" data-mod="${esc(r.modello)}">${S.mod.map(m=>`<option value="${esc(m.slug)}"${m.slug===u?' selected':''}>${esc(m.nome)}${m.slug===r.modello?' (quella ordinata)':''} · ne hai ${m.scorta}</option>`).join('')}</select></label>`});
+    if(!ann)righeDi(o).forEach(r=>{const u=r.usata||r.modello;dt+=`<div class="cusata"><span>Cover usata${righeDi(o).length>1?' per '+esc(nome(r.modello)):''}: <b>${esc(nome(u))}</b>${u!==r.modello?' <span class="tag rosso" style="margin-left:4px">cambiata</span>':''}</span><button type="button" class="ghost" data-cambia="${esc(o.id)}" data-mod="${esc(r.modello)}" data-usata="${esc(u)}">Cambia</button></div>`});
     dt+=`<p class="mut" style="margin:6px 0 0;font-size:12px">Ordine ${esc(o.id)} · ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))}</p>`;
     const meta=['#'+String(o.id).slice(-6),o.cliente?'@'+o.cliente:''].filter(Boolean).join(' · ');
     const versa=e.reale?eur(Number(o.tt_netto)):(e.campione?'—':'~'+eur(e.vendite-e.tiktok));
     G.n++;if(!ann){G.net+=e.netto;G.inc+=e.vendite}
-    G.h+=`<details class="od${senzaC?' senzacover':''}"${ann?' style="opacity:.55"':''}><summary><div class="w"><div class="t1">${esc(titolo)}</div><div class="t2">${esc(graf)}</div><div class="t3">${tag}${esc(meta)}</div></div>${ann?'<div class="v">—</div>':`<div class="v vt">${versa}<small>da TikTok</small></div><div class="v vn${e.netto<0?' neg':''}">${eur(e.netto)}<small>netto tuo</small></div>`}</summary><div class="dt">${dt}</div></details>`;
+    G.h+=`<details data-id="${esc(o.id)}"${aperti.has(o.id)?' open':''} class="od${senzaC?' senzacover':''}"${ann?' style="opacity:.55"':''}><summary><div class="w"><div class="t1">${esc(titolo)}</div><div class="t2">${esc(graf)}</div><div class="t3">${tag}${esc(meta)}</div></div>${ann?'<div class="v">—</div>':`<div class="v vt">${versa}<small>da TikTok</small></div><div class="v vn${e.netto<0?' neg':''}">${eur(e.netto)}<small>netto tuo</small></div>`}</summary><div class="dt">${dt}</div></details>`;
   });
   $('stList').innerHTML=gruppi.length?gruppi.map(G=>`<div class="giorno"><span>${esc(G.g)}</span><span>${G.n} ${G.n===1?'ordine':'ordini'} · incasso ${eur(G.inc)} · netto ${eur(G.net)}</span></div><div class="box gbox">${G.h}</div>`).join(''):'<p class="mut">Nessun ordine.</p>';
 }
@@ -704,13 +721,32 @@ $('ttBtn').addEventListener('click',()=>{
   setTimeout(()=>carica(),20000);setTimeout(()=>carica(),45000);
 });
 
-$('stList').addEventListener('change',async e=>{
-  const sel=e.target.closest('select[data-ord]');if(!sel)return;
-  const prima=[...sel.options].find(o=>o.defaultSelected)?.value||sel.dataset.mod;
-  if(!confirm(`Per questo ordine hai usato una cover ${nome(sel.value)}?\n\nLa cover verrà scalata da ${nome(sel.value)} e rimessa in ${nome(prima)}.`)){sel.value=prima;return}
-  sel.disabled=true;
-  try{ok(await sb.rpc('fs_scambia_cover',{p_ordine:sel.dataset.ord,p_modello:sel.dataset.mod,p_usata:sel.value}));toast('Cover cambiata: scalata da '+nome(sel.value));await carica()}
-  catch(err){toast('Non riuscito: '+(err?.message||err));sel.disabled=false}
+// ---------- Cambia cover usata (foglio dal basso) ----------
+let cambio=null;
+$('stList').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-cambia]');if(!b)return;
+  const o=S.ord.find(x=>x.id===b.dataset.cambia);if(!o)return;
+  cambio={ord:o.id,mod:b.dataset.mod,usata:b.dataset.usata};
+  const r=righeDi(o).find(x=>x.modello===cambio.mod)||{};
+  $('shTitolo').textContent=`${nome(cambio.mod)} · ${r.grafica||''}`;
+  $('shSotto').textContent=`Ordine #${String(o.id).slice(-6)}${o.cliente?' · @'+o.cliente:''} — scegli la cover che hai usato davvero`;
+  $('shLista').innerHTML=S.mod.map(m=>`<button type="button" class="shm${m.slug===cambio.usata?' sel':''}" data-slug="${esc(m.slug)}"><span>${esc(m.nome)}${m.slug===cambio.mod?' <small>ordinata</small>':''}</span><span class="${m.scorta<=0?'neg':''}">${m.scorta}</span></button>`).join('');
+  $('sheet').hidden=false;document.body.style.overflow='hidden';
+  setTimeout(()=>$('shLista').querySelector('.sel')?.scrollIntoView({block:'center'}),30);
+});
+function chiudiSheet(){$('sheet').hidden=true;document.body.style.overflow='';cambio=null}
+$('sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('#shChiudi'))chiudiSheet()});
+$('shLista').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-slug]');if(!b||!cambio)return;
+  const nuova=b.dataset.slug;if(nuova===cambio.usata){chiudiSheet();return}
+  $('shLista').querySelectorAll('.shm').forEach(x=>x.classList.toggle('sel',x===b));
+  $('shOk').hidden=false;$('shOk').textContent=`Conferma: scala da ${nome(nuova)}`;$('shOk').dataset.slug=nuova;
+});
+$('shOk').addEventListener('click',async()=>{
+  if(!cambio)return;const nuova=$('shOk').dataset.slug,c=cambio;$('shOk').disabled=true;
+  try{ok(await sb.rpc('fs_scambia_cover',{p_ordine:c.ord,p_modello:c.mod,p_usata:nuova}));chiudiSheet();toast(`Ordine #${c.ord.slice(-6)}: ora usa cover ${nome(nuova)}`);await carica();document.querySelector(`#stList details[data-id="${c.ord}"]`)?.scrollIntoView({block:'center'})}
+  catch(err){toast('Non riuscito: '+(err?.message||err))}
+  finally{$('shOk').disabled=false;$('shOk').hidden=true}
 });
 
 $('senzaBox').addEventListener('click',()=>{document.querySelector('nav button[data-v=stampa]')?.click();setTimeout(()=>{const el=document.querySelector('.od.senzacover');if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'center'})}},150)});
