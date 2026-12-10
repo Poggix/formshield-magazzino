@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210183755">
+<meta name="fs-version" content="20261210183803">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -773,7 +773,7 @@ $('barkSalva').addEventListener('click',async()=>{const u=$('barkUrl').value.tri
   try{ok(await sb.rpc('fs_bark_salva',{p_url:u}));$('barkUrl').value='';toast('Bark collegato');await barkStato()}catch(e){toast(e?.message||String(e))}});
 $('barkProva').addEventListener('click',async()=>{try{ok(await sb.rpc('fs_test_notifica'));toast(S.bark?'Prova inviata a Bark: deve suonare la cassa':'Prova inviata')}catch(e){toast('Non inviata: '+(e?.message||e))}});
 $('barkTogli').addEventListener('click',async()=>{if(!confirm('Disattivare Bark e tornare alle notifiche dell’app?'))return;try{ok(await sb.rpc('fs_bark_salva',{p_url:''}));toast('Bark disattivato');await barkStato()}catch(e){toast(e?.message||String(e))}});
-setTimeout(barkStato,2500);
+setTimeout(barkStato,2500);document.querySelector('nav button[data-v=impostazioni]')?.addEventListener('click',barkStato);
 // ---------- Parametri costi ----------
 function renderParametri(){
   if(document.activeElement?.closest('#parametri'))return;
