@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210045547">
+<meta name="fs-version" content="20261210045645">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -548,7 +548,7 @@ function renderStampa(){
     const d=new Date(o.data);const g=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
     if(g!==gPrec){html+=`<div class="giorno">${esc(g)}</div>`;gPrec=g}
     const ann=o.stato!=='valido';const e=econ(o);const r0=righeDi(o)[0]||{};
-    const titolo=righeDi(o).map(r=>nome(r.modello)+(r.qta>1?' ×'+r.qta:'')).join(', ')||'Ordine';
+    const cnt={};righeDi(o).forEach(r=>{const k=nome(r.modello);cnt[k]=(cnt[k]||0)+Number(r.qta||1)});const titolo=Object.entries(cnt).map(([k,n])=>k+(n>1?' ×'+n:'')).join(', ')||'Ordine';
     const graf=[...new Set(righeDi(o).map(r=>r.grafica).filter(Boolean))].join(', ')||'Grafica non indicata';
     const tag=ann?'<span class="tag">Annullato</span>':e.campione?'<span class="tag">Campione</span>':'';
     const riga=(t,v,b)=>`<div class="voce"><span>${t}</span>${b?'<b>':'<span>'}${v}${b?'</b>':'</span>'}</div>`;
