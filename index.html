@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210053129">
+<meta name="fs-version" content="20261210064330">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -606,8 +606,8 @@ function listaRiordino(){
 }
 function renderRiordino(){
   const l=listaRiordino();
-  $('roInfo').textContent=l.length?`${l.length} modelli sotto soglia. Quantità per arrivare a ${S.par.scorta_obiettivo?.v||10} pezzi ciascuno.`:'Nessun modello sotto soglia.';
-  $('roList').innerHTML=l.map(x=>`<div><span>${esc(x.nome)} <span class="mut">(ne hai ${x.scorta})</span></span><b>${x.qta}</b></div>`).join('');
+  $('roInfo').textContent=l.length?`${l.length} modelli sotto soglia. A sinistra quante ne hai, a destra quante ordinarne per arrivare a ${S.par.scorta_obiettivo?.v||10}.`:'Nessun modello sotto soglia.';
+  $('roList').innerHTML=l.map(x=>`<div><span>${esc(x.nome)} <span class="mut">· ne hai ${x.scorta}</span></span><b>ordina +${x.qta}</b></div>`).join('');
   $('roCopia').hidden=!l.length;
 }
 $('roCopia').addEventListener('click',async()=>{
