@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210043354">
+<meta name="fs-version" content="20261210045010">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -558,13 +558,14 @@ function renderReport(){
   ord.forEach(o=>{
     const q=righeDi(o).reduce((b,r)=>b+Number(r.qta||1),0);const t=Number(o.pagato??o.totale??0);
     pezzi+=q;inc+=t;cov+=q*P('costo_cover');tas+=t*P('tasse_pct')/100;
-    if(o.tt_netto!=null){reali++;inc+=Number(o.tt_vendite)-t;tas+=(Number(o.tt_vendite)-t)*P('tasse_pct')/100;fee+=Number(o.tt_costi);const k=o.tt_liquidato?'Commissioni e spedizione TikTok':'Commissioni e spedizione TikTok (stima TikTok, non ancora liquidato)';voci[k]=(voci[k]||0)+Number(o.tt_costi)}
+    if(o.tt_netto!=null){reali++;inc+=Number(o.tt_vendite)-t;tas+=(Number(o.tt_vendite)-t)*P('tasse_pct')/100;fee+=Number(o.tt_costi);const k=o.tt_liquidato?'Commissioni e spedizione TikTok':'Commissioni e spedizione TikTok (non ancora liquidate)';voci[k]=(voci[k]||0)+Number(o.tt_costi)}
     else if(o.commissioni!=null){reali++;fee+=Number(o.commissioni);(o.commissioni_det||[]).forEach(c=>{const k=c.nome||c.tipo||'Commissione';voci[k]=(voci[k]||0)+Number(c.importo||0)})}
+    else if(t===0){reali++;const sp=P('costo_spedizione');fee+=sp;voci['Campioni gratuiti (spedizione stimata)']=(voci['Campioni gratuiti (spedizione stimata)']||0)+sp}
     else{const c=t*P('commissione_pct')/100,sp=P('costo_spedizione');fee+=c+sp;voci['Commissioni stimate ('+P('commissione_pct')+'%)']=(voci['Commissioni stimate ('+P('commissione_pct')+'%)']||0)+c;voci['Spedizione stimata']=(voci['Spedizione stimata']||0)+sp}
   });
   const net=inc-fee-cov-tas;
   $('conti').innerHTML=`<div class="c"><div class="big">${ord.length}</div><div class="mut">ordini</div></div><div class="c"><div class="big">${pezzi}</div><div class="mut">cover vendute</div></div><div class="c"><div class="big">${eur(inc)}</div><div class="mut">incasso</div></div><div class="c net"><div class="big">${eur(net)}</div><div class="mut">guadagno netto</div></div>`;
-  const fonte=!ord.length?'':reali===ord.length?'Incasso e commissioni presi da TikTok Seller Center (Finanza).':reali?`${reali} ordini su ${ord.length} con i valori di TikTok Finanza, gli altri stimati.`:'Valori stimati: arrivano quelli veri quando FormShield Sync legge TikTok Finanza.';
+  const fonte=!ord.length?'':reali===ord.length?'Incasso e commissioni presi da TikTok Seller Center (Finanza); campioni gratuiti con spedizione stimata.':reali?`${reali} ordini su ${ord.length} con i valori di TikTok Finanza, gli altri stimati.`:'Valori stimati: arrivano quelli veri quando FormShield Sync legge TikTok Finanza.';
   $('contiVoci').innerHTML=Object.entries(voci).map(([t,v])=>`<div class="voce"><span>${esc(t)}</span><span>${eur(-v)}</span></div>`).join('')+`<div class="voce"><span>Cover (${eur(P('costo_cover'))} l'una)</span><span>${eur(-cov)}</span></div><div class="voce"><span>Tasse (${P('tasse_pct')}%)</span><span>${eur(-tas)}</span></div>`+(ord.length?`<div class="voce"><span>Netto medio per ordine</span><b>${eur(net/ord.length)}</b></div><p class="mut" style="margin:4px 0 0">${esc(fonte)}</p>`:'');
   const g={},m={};
   ord.forEach(o=>righeDi(o).forEach(r=>{const q=Number(r.qta||1);g[r.grafica||'Grafica non indicata']=(g[r.grafica||'Grafica non indicata']||0)+q;m[nome(r.modello)]=(m[nome(r.modello)]||0)+q}));
