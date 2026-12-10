@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210050250">
+<meta name="fs-version" content="20261210053009">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -199,6 +199,8 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 .od .t3{font-size:11px;opacity:.45;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .od .vt{font-weight:500;opacity:.8;padding-right:12px;border-right:1px solid var(--line)}
 .od .vn{color:light-dark(#0a7a3d,#4ade80)}
+.od .vn.neg{color:var(--red)}
+.od .t3 .tag{margin:0 6px 0 0;opacity:1}
 .giorno{display:flex;justify-content:space-between;gap:8px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--mut,#a89a88);margin:22px 4px 6px}
 .giorno:first-child{margin-top:4px}
 .giorno span:last-child{text-transform:none;letter-spacing:0;font-weight:600}
@@ -567,7 +569,7 @@ function renderStampa(){
   const gruppi=[];let gPrec='';
   oo.forEach(o=>{
     const d=new Date(o.data);const g=d.toLocaleDateString('it-IT',{weekday:'long',day:'numeric',month:'long'});
-    if(g!==gPrec){gruppi.push({g,h:'',n:0,net:0});gPrec=g}const G=gruppi[gruppi.length-1];
+    if(g!==gPrec){gruppi.push({g,h:'',n:0,net:0,inc:0});gPrec=g}const G=gruppi[gruppi.length-1];
     const ann=o.stato!=='valido';const e=econ(o);const r0=righeDi(o)[0]||{};
     const cnt={};righeDi(o).forEach(r=>{const k=nome(r.modello);cnt[k]=(cnt[k]||0)+Number(r.qta||1)});const titolo=Object.entries(cnt).map(([k,n])=>k+(n>1?' ×'+n:'')).join(', ')||'Ordine';
     const graf=[...new Set(righeDi(o).map(r=>r.grafica).filter(Boolean))].join(', ')||'Grafica non indicata';
@@ -591,10 +593,10 @@ function renderStampa(){
     dt+=`<p class="mut" style="margin:6px 0 0;font-size:12px">Ordine ${esc(o.id)} · ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))}</p>`;
     const meta=['#'+String(o.id).slice(-6),o.cliente?'@'+o.cliente:''].filter(Boolean).join(' · ');
     const versa=e.reale?eur(Number(o.tt_netto)):(e.campione?'—':'~'+eur(e.vendite-e.tiktok));
-    G.n++;if(!ann)G.net+=e.netto;
-    G.h+=`<details class="od"${ann?' style="opacity:.55"':''}><summary><div class="w"><div class="t1">${esc(titolo)}${tag}</div><div class="t2">${esc(graf)}</div><div class="t3">${esc(meta)}</div></div>${ann?'<div class="v">—</div>':`<div class="v vt">${versa}<small>da TikTok</small></div><div class="v vn">${eur(e.netto)}<small>netto tuo</small></div>`}</summary><div class="dt">${dt}</div></details>`;
+    G.n++;if(!ann){G.net+=e.netto;G.inc+=e.vendite}
+    G.h+=`<details class="od"${ann?' style="opacity:.55"':''}><summary><div class="w"><div class="t1">${esc(titolo)}</div><div class="t2">${esc(graf)}</div><div class="t3">${tag}${esc(meta)}</div></div>${ann?'<div class="v">—</div>':`<div class="v vt">${versa}<small>da TikTok</small></div><div class="v vn${e.netto<0?' neg':''}">${eur(e.netto)}<small>netto tuo</small></div>`}</summary><div class="dt">${dt}</div></details>`;
   });
-  $('stList').innerHTML=gruppi.length?gruppi.map(G=>`<div class="giorno"><span>${esc(G.g)}</span><span>${G.n} ${G.n===1?'ordine':'ordini'} · ${eur(G.net)}</span></div><div class="box gbox">${G.h}</div>`).join(''):'<p class="mut">Nessun ordine.</p>';
+  $('stList').innerHTML=gruppi.length?gruppi.map(G=>`<div class="giorno"><span>${esc(G.g)}</span><span>${G.n} ${G.n===1?'ordine':'ordini'} · incasso ${eur(G.inc)} · netto ${eur(G.net)}</span></div><div class="box gbox">${G.h}</div>`).join(''):'<p class="mut">Nessun ordine.</p>';
 }
 
 // ---------- Da riordinare ----------
