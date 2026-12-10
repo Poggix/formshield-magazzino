@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210041041">
+<meta name="fs-version" content="20261210041052">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -569,9 +569,11 @@ function renderReport(){
 
 
 // ---------- Segnalibro iPhone ----------
+let fsChiave=null;async function prendiChiave(){if(!fsChiave){try{fsChiave=ok(await sb.rpc('fs_chiave_estensione'))}catch(_){}}return fsChiave}
+document.querySelector('nav button[data-v=impostazioni]')?.addEventListener('click',()=>prendiChiave());setTimeout(prendiChiave,3000);
 $('bmCopia').addEventListener('click',async()=>{
   try{
-    const k=ok(await sb.rpc('fs_chiave_estensione'));if(!k)throw new Error('chiave non disponibile');
+    const k=fsChiave||await prendiChiave();if(!k)throw new Error('chiave non disponibile');
     const code="(async()=>{try{if(!/seller-it\\.tiktok\\.com/.test(location.host)){alert('Apri prima seller-it.tiktok.com');return}const s='7495084499399116284',o=[];for(let f=0;f<2000;f+=50){const j=await (await fetch('/api/v1/pay/statement/order/list?locale=it-IT&language=it-IT&oec_seller_id='+s+'&seller_id='+s+'&aid=4068&app_name=i18n_ecom_shop&device_platform=web&timezone_name=Europe%2FRome&pagination_type=1&from='+f+'&size=50&terminal_type=1&page_type=10&settlement_status=0&need_total_amount=false&no_need_sku_record=true&statement_version=1',{credentials:'include'})).json();if(j.code!==0){alert('TikTok: '+(j.message||j.code));return}const l=j.data&&j.data.order_records||[];l.forEach(x=>{if(x.trade_type===1)o.push({id:x.trade_order_id,vendite:+x.earning_amount.amount,costi:-x.fees.amount,netto:+x.settlement_amount.amount,liquidato:+x.settlement_status!==1})});if(l.length<50)break}const r=await (await fetch('https://omovacbvfhmtjqrrgszx.supabase.co/functions/v1/fs-tiktok',{method:'POST',headers:{'content-type':'application/json','x-fs-key':'"+k+"'},body:JSON.stringify({ordini:o})})).json();alert(r.ok?'FormShield: '+r.esito:'Errore: '+r.errore)}catch(e){alert('Errore: '+e.message)}})()";
     await navigator.clipboard.writeText('javascript:'+encodeURIComponent(code).replace(/%28/g,'(').replace(/%29/g,')'));
     toast('Segnalibro copiato');
