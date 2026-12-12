@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261210212042">
+<meta name="fs-version" content="20261212195937">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -628,8 +628,9 @@ function econ(o){
     else e.nodet=Number(o.tt_costi||0)}
   else if(campione){e.spedcamp=P('costo_spedizione');e.stima=1}
   else{e.vendite=listino;e.stima=1;const M=mediaTT();
-    if(M){e.commissione=listino*M.commissione;e.gmvmax=listino*M.gmvmax;e.affiliati=listino*M.affiliati;e.spedizione=listino*M.spedizione;e.altro=listino*M.altro}
-    else{e.commissione=listino*P('commissione_pct')/100;e.spedizione=P('costo_spedizione')}}
+    // la commissione TikTok si paga su cover + spedizione pagata dal cliente
+    const spedCli=Number(o.spedizione||0);e.commissione=(listino+spedCli)*P('commissione_pct')/100;
+    if(M){e.gmvmax=listino*M.gmvmax;e.affiliati=listino*M.affiliati;e.spedizione=listino*M.spedizione;e.altro=listino*M.altro}}
   e.tiktok=e.commissione+e.gmvmax+e.affiliati+e.spedizione+e.spedcamp+e.altro+e.nodet;
   e.cover=q*P('costo_cover');e.stampa=q*P('costo_stampa');e.imballo=q?P('costo_imballo'):0;e.tasse=e.vendite*P('tasse_pct')/100;
   e.netto=e.vendite-e.tiktok-e.cover-e.stampa-e.imballo-e.tasse;
