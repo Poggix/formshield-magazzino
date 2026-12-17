@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261212195937">
+<meta name="fs-version" content="20261217202100">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -112,6 +112,7 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <select id="ord" aria-label="Ordina"><option value="lista">Listino</option><option value="scorta">Scorta bassa</option><option value="vendite">Più usati</option></select>
   </div>
   <div class="list" id="list"></div>
+  <div class="box" id="stampBox" hidden style="margin-top:14px"><h2 style="font-size:20px">Cover già stampate</h2><p class="mut" style="margin:0">Rientrate da rimborsi: puoi rivenderle con la stessa grafica.</p><div id="stampList"></div></div>
   <p class="mut">Le vendite TikTok si scalano da sole. − e + servono per regali, scarti o correzioni; per un carico grosso usa la scheda Carico.</p>
 </section>
 
@@ -210,6 +211,7 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 .cusata button{min-height:34px;padding:0 14px;font-size:14px}
 .sheet{position:fixed;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:flex-end}
 .sheet[hidden]{display:none}
+#stampBox[hidden]{display:none}
 .shbox{background:var(--card);width:100%;max-width:640px;margin:0 auto;border-radius:18px 18px 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));max-height:80vh;display:flex;flex-direction:column;gap:10px}
 .shhead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .shhead button{min-height:36px;width:36px;padding:0}
@@ -409,7 +411,7 @@ function renderSenza(){
   b.hidden=false;
   b.innerHTML=`🚨 Ordini senza cover: ${neg.map(m=>esc(m.nome)+' ('+m.scorta+')').join(', ')}<small>Hai venduto cover che non hai. Tocca qui: nell'ordine scegli la cover compatibile che usi, oppure riordinala.</small>`;
 }
-function render(){
+function render(){try{renderStampate()}catch(_){}
   renderSenza();
   let tot=0,low=0,sold=0;
   S.mod.forEach(m=>{tot+=Math.max(0,m.scorta);sold+=m.usate;if(m.scorta<=m.soglia)low++});
@@ -423,8 +425,8 @@ function render(){
   if(!document.activeElement?.closest('#soglie'))$('soglie').innerHTML=S.mod.map(m=>`<label><span>${esc(m.nome)}</span><input type="number" inputmode="numeric" min="0" data-s="${esc(m.slug)}" value="${m.soglia}"></label>`).join('');
   const opts=S.mod.map(m=>`<option value="${esc(m.slug)}">${esc(m.nome)}</option>`).join('');
   ['cMod','kMod'].forEach(id=>{const el=$(id),v=el.value;if(el.options.length!==S.mod.length){el.innerHTML=opts;if(v)el.value=v}});
-  const tag={carico:'Carico',uso:'Uscita',ordine:'Ordine',annullo:'Annullato',rettifica:'Conteggio'};
-  $('log').innerHTML=S.mov.map(x=>`<div class="mov"><div class="r"><span class="mut">${esc(ora(x.created_at))} <span class="tag${x.tipo==='annullo'?' x':''}">${tag[x.tipo]||esc(x.tipo)}</span></span><span class="q${x.qta<0?' neg':''}">${x.qta>0?'+':''}${x.qta}</span></div><div>${esc(nome(x.modello))}${x.nota?' · '+esc(x.nota):''}</div>${x.tipo==='ordine'||x.tipo==='annullo'?'':`<button class="ghost del" data-del="${Number(x.id)}">Elimina</button>`}</div>`).join('')||'<p class="mut">Ancora nessun movimento.</p>';
+  const tag={carico:'Carico',uso:'Uscita',ordine:'Ordine',annullo:'Annullato',rettifica:'Conteggio',reso:'Rimborso'};
+  $('log').innerHTML=S.mov.map(x=>`<div class="mov"><div class="r"><span class="mut">${esc(ora(x.created_at))} <span class="tag${x.tipo==='annullo'?' x':''}">${tag[x.tipo]||esc(x.tipo)}</span></span><span class="q${x.qta<0?' neg':''}">${x.qta>0?'+':''}${x.qta}</span></div><div>${esc(nome(x.modello))}${x.nota?' · '+esc(x.nota):''}</div>${x.tipo==='ordine'||x.tipo==='annullo'||x.tipo==='reso'?'':`<button class="ghost del" data-del="${Number(x.id)}">Elimina</button>`}</div>`).join('')||'<p class="mut">Ancora nessun movimento.</p>';
   const sy=S.sync;
   if(sy)$('ttInfo').textContent=sy.tt_ultimo?`Finanza TikTok aggiornata ${ora(sy.tt_ultimo)} · ${sy.tt_esito||''}`:'Finanza TikTok: mai aggiornata';
   if(sy)$('syncInfo').textContent=sy.ultimo_errore?`Ultimo tentativo ${ora(sy.ultimo_sync)||'mai'}: errore, ${sy.ultimo_errore}`:`Ultima sincronizzazione ${ora(sy.ultimo_sync)||'mai'} · ${sy.ultimo_esito||''}`;
@@ -435,13 +437,14 @@ $('q').addEventListener('input',render);$('ord').addEventListener('change',rende
 
 async function carica(){
   try{
-    const [mod,mov,ord,par,sy]=await Promise.all([
+    const [mod,mov,ord,par,sy,stp]=await Promise.all([
       sb.from('fs_scorte').select('slug,nome,soglia,scorta,usate').order('posizione'),
       sb.from('fs_movimenti').select('id,modello,qta,tipo,nota,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
-      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato,tt_det,cliente').order('data',{ascending:false}).limit(1000),
+      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato,tt_det,cliente,spedizione,reso').order('data',{ascending:false}).limit(1000),
       sb.from('fs_parametri').select('key,value,etichetta'),
-      sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore,tt_ultimo,tt_esito').eq('id',1).maybeSingle()]);
-    S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.par=Object.fromEntries(ok(par).map(r=>[r.key,{v:Number(r.value),e:r.etichetta}]));S.sync=ok(sy);if(S.mod.length)controllaNuovi();
+      sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore,tt_ultimo,tt_esito').eq('id',1).maybeSingle(),
+      sb.from('fs_stampate').select('id,ordine_id,modello,grafica,qta,created_at').order('created_at',{ascending:false})]);
+    S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.par=Object.fromEntries(ok(par).map(r=>[r.key,{v:Number(r.value),e:r.etichetta}]));S.sync=ok(sy);S.stamp=stp&&!stp.error?(stp.data||[]):[];if(S.mod.length)controllaNuovi();
     if(!S.mod.length)$('stato').textContent='Account non autorizzato a vedere il magazzino.';
     else $('stato').textContent='Aggiornato '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
     render();
@@ -617,6 +620,8 @@ function mediaTT(){
   r.forEach(o=>{for(const k in m)m[k]+=Number(o.tt_det[k]||0)});for(const k in m)m[k]/=tot;
   _mediaTT=m;return m;
 }
+function isRimb(o){return o.stato==='valido'&&o.tt_netto!=null&&Number(o.tt_vendite)===0&&Number(o.tt_netto)===0}
+const RESO={vergine:'Rientrata vergine → torna in magazzino',stampata:'Già stampata → la tengo tra le cover stampate',danneggiata:'Persa o danneggiata → non la recupero'};
 function econ(o){
   const P=k=>S.par[k]?.v||0;
   const q=righeDi(o).reduce((b,r)=>b+Number(r.qta||1),0);
@@ -632,7 +637,9 @@ function econ(o){
     const spedCli=Number(o.spedizione||0);e.commissione=(listino+spedCli)*P('commissione_pct')/100;
     if(M){e.gmvmax=listino*M.gmvmax;e.affiliati=listino*M.affiliati;e.spedizione=listino*M.spedizione;e.altro=listino*M.altro}}
   e.tiktok=e.commissione+e.gmvmax+e.affiliati+e.spedizione+e.spedcamp+e.altro+e.nodet;
-  e.cover=q*P('costo_cover');e.stampa=q*P('costo_stampa');e.imballo=q?P('costo_imballo'):0;e.tasse=e.vendite*P('tasse_pct')/100;
+  // rimborsato: TikTok porta vendite e netto a 0. Se la cover è rientrata vergine non costa nulla, altrimenti il costo resta.
+  e.rimb=isRimb(o);const vergine=e.rimb&&o.reso==='vergine';
+  e.cover=vergine?0:q*P('costo_cover');e.stampa=vergine?0:q*P('costo_stampa');e.imballo=vergine?0:(q?P('costo_imballo'):0);e.tasse=e.vendite*P('tasse_pct')/100;
   e.netto=e.vendite-e.tiktok-e.cover-e.stampa-e.imballo-e.tasse;
   return e;
 }
@@ -645,11 +652,16 @@ function renderStampa(){
     const ann=o.stato!=='valido';const e=econ(o);const r0=righeDi(o)[0]||{};
     const cnt={};righeDi(o).forEach(r=>{const k=nome(r.modello);cnt[k]=(cnt[k]||0)+Number(r.qta||1)});const titolo=Object.entries(cnt).map(([k,n])=>k+(n>1?' ×'+n:'')).join(', ')||'Ordine';
     const graf=([...new Set(righeDi(o).map(r=>r.grafica).filter(Boolean))].join(', ')||'Grafica non indicata')+righeDi(o).filter(r=>r.usata&&r.usata!==r.modello).map(r=>' · cover '+nome(r.usata)).join('');
-    const senzaC=SC.has(o.id);const tag=ann?'<span class="tag">Annullato</span>':senzaC?'<span class="tag rosso">Senza cover</span>':e.campione?'<span class="tag">Campione</span>':'';
+    const senzaC=SC.has(o.id);const tag=ann?'<span class="tag">Annullato</span>':e.rimb?'<span class="tag rosso">Rimborsato</span>':senzaC?'<span class="tag rosso">Senza cover</span>':e.campione?'<span class="tag">Campione</span>':'';
     const riga=(t,v,b)=>`<div class="voce"><span>${t}</span>${b?'<b>':'<span>'}${v}${b?'</b>':'</span>'}</div>`;
     const meno=v=>v?eur(-v):'—';
     let dt='';
     if(ann)dt=riga('Stato','Annullato · la cover è tornata in magazzino');
+    else if(e.rimb){
+      dt+=riga('Stato','Rimborsato da TikTok')+riga('Corrispettivi','Non va segnato',1);
+      dt+=`<div class="cusata"><span>Cover del rimborso: <b>${o.reso?esc(RESO[o.reso]):'<span style="color:var(--red)">da indicare</span>'}</b></span><button type="button" class="ghost" data-reso="${esc(o.id)}">${o.reso?'Cambia':'Indica'}</button></div>`;
+      dt+=riga('Cover, stampa e imballo',meno(e.cover+e.stampa+e.imballo))+riga('Guadagno netto',eur(e.netto),1);
+    }
     else{
       dt+=riga('Pagato dal cliente',eur(e.pagato));
       if(!e.campione)dt+=riga('Prezzo di vendita',eur(e.vendite+e.sconto))+(e.sconto?riga('Sconto fatto da te',meno(e.sconto)):'')+riga('Da segnare nei corrispettivi',eur(e.vendite),1);
@@ -663,10 +675,10 @@ function renderStampa(){
       dt+=riga('Cover, stampa e imballo',meno(e.cover+e.stampa+e.imballo))+riga('Tasse',meno(e.tasse))+riga('Guadagno netto',eur(e.netto),1);
       if(e.stima)dt+=`<p class="mut" style="margin:6px 0 0">~ = stima basata sulla media dei tuoi ordini. I valori veri arrivano quando apri Seller Center (Safari su iPhone o Chrome sul PC).</p>`;
     }
-    if(!ann)righeDi(o).forEach(r=>{const u=r.usata||r.modello;dt+=`<div class="cusata"><span>Cover usata${righeDi(o).length>1?' per '+esc(nome(r.modello)):''}: <b>${esc(nome(u))}</b>${u!==r.modello?' <span class="tag rosso" style="margin-left:4px">cambiata</span>':''}</span><button type="button" class="ghost" data-cambia="${esc(o.id)}" data-mod="${esc(r.modello)}" data-usata="${esc(u)}">Cambia</button></div>`});
+    if(!ann&&!e.rimb)righeDi(o).forEach(r=>{const u=r.usata||r.modello;dt+=`<div class="cusata"><span>Cover usata${righeDi(o).length>1?' per '+esc(nome(r.modello)):''}: <b>${esc(nome(u))}</b>${u!==r.modello?' <span class="tag rosso" style="margin-left:4px">cambiata</span>':''}</span><button type="button" class="ghost" data-cambia="${esc(o.id)}" data-mod="${esc(r.modello)}" data-usata="${esc(u)}">Cambia</button></div>`});
     dt+=`<p class="mut" style="margin:6px 0 0;font-size:12px">Ordine ${esc(o.id)} · ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))}</p>`;
     const meta=['#'+String(o.id).slice(-6),o.cliente?'@'+o.cliente:''].filter(Boolean).join(' · ');
-    const versa=e.reale?eur(Number(o.tt_netto)):(e.campione?'—':'~'+eur(e.vendite-e.tiktok));
+    const versa=e.rimb?eur(0):e.reale?eur(Number(o.tt_netto)):(e.campione?'—':'~'+eur(e.vendite-e.tiktok));
     G.n++;if(!ann){G.net+=e.netto;G.inc+=e.vendite}
     G.h+=`<details data-id="${esc(o.id)}"${aperti.has(o.id)?' open':''} class="od${senzaC?' senzacover':''}"${ann?' style="opacity:.55"':''}><summary><div class="w"><div class="t1">${esc(titolo)}</div><div class="t2">${esc(graf)}</div><div class="t3">${tag}${esc(meta)}</div></div>${ann?'<div class="v">—</div>':`<div class="v vt">${versa}<small>da TikTok</small></div><div class="v vn${e.netto<0?' neg':''}">${eur(e.netto)}<small>netto tuo</small></div>`}</summary><div class="dt">${dt}</div></details>`;
   });
@@ -704,18 +716,20 @@ function ordiniPeriodo(){
 }
 
 function renderCorrispettivi(){
-  const vv=ordiniPeriodo().map(o=>({o,e:econ(o)})).filter(x=>!x.e.campione).sort((a,b)=>String(a.o.data).localeCompare(String(b.o.data)));
+  const tutti=ordiniPeriodo().map(o=>({o,e:econ(o)})).filter(x=>!x.e.campione).sort((a,b)=>String(a.o.data).localeCompare(String(b.o.data)));
+  const vv=tutti.filter(x=>!x.e.rimb),rr=tutti.filter(x=>x.e.rimb);
   let tot=0;
   const righe=vv.map(({o,e})=>{tot+=e.vendite;const d=new Date(o.data);return `<div class="voce"><span>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} <span class="mut">· ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</span></span><b>${eur(e.vendite)}</b></div>`}).join('');
-  $('corrisp').innerHTML=vv.length?righe+`<div class="voce" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Totale (${vv.length} vendite)</span><b>${eur(tot)}</b></div>`:'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>';
+  const rim=rr.length?`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div class="voce"><span style="color:var(--red);font-weight:700">Rimborsati · NON vanno segnati</span><span></span></div>${rr.map(({o})=>{const d=new Date(o.data);return `<div class="voce" style="opacity:.75"><span><s>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} · ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</s> <span class="tag rosso">Rimborsato</span></span><b><s>${eur(righeDi(o).reduce((b,r)=>b+Number(r.prezzo||16.99)*Number(r.qta||1),0))}</s></b></div>`}).join('')}<p class="mut" style="margin:4px 0 0;font-size:12px">Se uno di questi l'avevi già registrato sull'AdE, va stornato.</p></div>`:'';
+  $('corrisp').innerHTML=(vv.length?righe+`<div class="voce" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Totale (${vv.length} vendite)</span><b>${eur(tot)}</b></div>`:'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>')+rim;
 }
 function renderReport(){
   const P=k=>S.par[k]?.v||0;
   const ord=ordiniPeriodo();
   const T={nodet:0,spedcamp:0,q:0,vendite:0,commissione:0,gmvmax:0,affiliati:0,spedizione:0,altro:0,cover:0,stampa:0,imballo:0,tasse:0,netto:0,stime:0,attesa:0};
-  ord.forEach(o=>{const e=econ(o);for(const k of Object.keys(T))if(k in e)T[k]+=Number(e[k]);if(e.stima&&!e.campione)T.stime++;if(e.reale&&!e.liquidato)T.attesa++});
+  let nRimb=0;ord.forEach(o=>{const e=econ(o);if(e.rimb){nRimb++;e.q=0}for(const k of Object.keys(T))if(k in e)T[k]+=Number(e[k]);if(e.stima&&!e.campione)T.stime++;if(e.reale&&!e.liquidato)T.attesa++});
   const TK=T.commissione+T.gmvmax+T.affiliati+T.spedizione+T.spedcamp+T.altro+T.nodet;
-  $('conti').innerHTML=`<div class="c"><div class="big">${ord.length}</div><div class="mut">ordini</div></div><div class="c"><div class="big">${T.q}</div><div class="mut">cover vendute</div></div><div class="c t3"><div class="big">${eur(T.vendite)}</div><div class="mut">incasso</div></div><div class="c t3"><div class="big">${eur(T.vendite-TK)}</div><div class="mut">ti versa TikTok</div></div><div class="c t3 net"><div class="big">${eur(T.netto)}</div><div class="mut">guadagno netto</div></div>`;
+  $('conti').innerHTML=`<div class="c"><div class="big">${ord.length-nRimb}</div><div class="mut">ordini${nRimb?` <span style="color:var(--red)">· ${nRimb} rimborsat${nRimb===1?'o':'i'}</span>`:''}</div></div><div class="c"><div class="big">${T.q}</div><div class="mut">cover vendute</div></div><div class="c t3"><div class="big">${eur(T.vendite)}</div><div class="mut">incasso</div></div><div class="c t3"><div class="big">${eur(T.vendite-TK)}</div><div class="mut">ti versa TikTok</div></div><div class="c t3 net"><div class="big">${eur(T.netto)}</div><div class="mut">guadagno netto</div></div>`;
   const r=(t,v)=>v?`<div class="voce"><span>${t}</span><span>${eur(-v)}</span></div>`:'';
   const fonte=!ord.length?'':T.stime?`${T.stime} ordini ancora stimati: i valori veri arrivano dal prossimo aggiornamento TikTok.`:T.attesa?'Valori di TikTok Finanza; alcuni ordini non sono ancora stati pagati da TikTok.':'Valori di TikTok Finanza.';
   $('contiVoci').innerHTML=r('Commissione TikTok',T.commissione)+r('GMV Max (pubblicità)',T.gmvmax)+r('Commissione affiliati',T.affiliati)+r('Spedizione',T.spedizione)+r('Spedizione campioni gratuiti (stima)',T.spedcamp)+r('Altri costi TikTok',T.altro)+r('Costi TikTok senza dettaglio (aggiorna lo script)',T.nodet)+r(`Cover (${eur(P('costo_cover'))} l'una)`,T.cover)+r('Stampa',T.stampa)+r('Imballo',T.imballo)+r(`Tasse (${P('tasse_pct')}%)`,T.tasse)+(ord.length?`<div class="voce" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Versato TikTok medio per ordine</span><b>${eur((T.vendite-(T.commissione+T.gmvmax+T.affiliati+T.spedizione+T.spedcamp+T.altro+T.nodet))/ord.length)}</b></div><div class="voce"><span>Netto tuo medio per ordine <span class="mut">(tolte cover e tasse)</span></span><b>${eur(T.netto/ord.length)}</b></div><p class="mut" style="margin:4px 0 0">${esc(fonte)}</p>`:'');
@@ -749,19 +763,54 @@ $('stList').addEventListener('click',e=>{
   $('sheet').hidden=false;document.body.style.overflow='hidden';
   setTimeout(()=>$('shLista').querySelector('.sel')?.scrollIntoView({block:'center'}),30);
 });
-function chiudiSheet(){$('sheet').hidden=true;document.body.style.overflow='';cambio=null}
+function chiudiSheet(){$('sheet').hidden=true;document.body.style.overflow='';cambio=null;resoSel=null;$('shOk').hidden=true}
 $('sheet').addEventListener('click',e=>{if(e.target.id==='sheet'||e.target.closest('#shChiudi'))chiudiSheet()});
 $('shLista').addEventListener('click',async e=>{
-  const b=e.target.closest('button[data-slug]');if(!b||!cambio)return;
+  const b=e.target.closest('button[data-slug]');if(!b||!cambio||resoSel)return;
   const nuova=b.dataset.slug;if(nuova===cambio.usata){chiudiSheet();return}
   $('shLista').querySelectorAll('.shm').forEach(x=>x.classList.toggle('sel',x===b));
   $('shOk').hidden=false;$('shOk').textContent=`Conferma: scala da ${nome(nuova)}`;$('shOk').dataset.slug=nuova;
 });
 $('shOk').addEventListener('click',async()=>{
-  if(!cambio)return;const nuova=$('shOk').dataset.slug,c=cambio;$('shOk').disabled=true;
+  if(!cambio||resoSel)return;const nuova=$('shOk').dataset.slug,c=cambio;$('shOk').disabled=true;
   try{ok(await sb.rpc('fs_scambia_cover',{p_ordine:c.ord,p_modello:c.mod,p_usata:nuova}));chiudiSheet();toast(`Ordine #${c.ord.slice(-6)}: ora usa cover ${nome(nuova)}`);await carica();document.querySelector(`#stList details[data-id="${c.ord}"]`)?.scrollIntoView({block:'center'})}
   catch(err){toast('Non riuscito: '+(err?.message||err))}
   finally{$('shOk').disabled=false;$('shOk').hidden=true}
+});
+
+// ---------- Rimborsi: cosa è successo alla cover (foglio dal basso) ----------
+let resoSel=null;
+$('stList').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-reso]');if(!b)return;
+  const o=S.ord.find(x=>x.id===b.dataset.reso);if(!o)return;
+  resoSel={ord:o.id,cur:o.reso||null,scelta:null};
+  $('shTitolo').textContent='Cover del rimborso · '+righeDi(o).map(r=>nome(r.usata||r.modello)+(r.grafica?' · '+r.grafica:'')).join(', ');
+  $('shSotto').textContent=`Ordine #${String(o.id).slice(-6)}${o.cliente?' · @'+o.cliente:''} — che fine ha fatto la cover?`;
+  $('shLista').innerHTML=Object.entries(RESO).map(([k,t])=>`<button type="button" class="shm${k===resoSel.cur?' sel':''}" data-esito="${k}"><span>${esc(t)}</span></button>`).join('')+`<p class="mut" style="margin:4px 2px 0;font-size:12px">Vergine: +1 nel magazzino e niente costo cover. Stampata: costo cover tenuto, la trovi in Scorte → Cover già stampate. Danneggiata: costo cover tenuto, nessun rientro.</p>`;
+  $('sheet').hidden=false;document.body.style.overflow='hidden';
+});
+$('shLista').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-esito]');if(!b||!resoSel)return;
+  resoSel.scelta=b.dataset.esito;$('shLista').querySelectorAll('.shm').forEach(x=>x.classList.toggle('sel',x===b));
+  if(resoSel.scelta===resoSel.cur){$('shOk').hidden=true;return}
+  $('shOk').hidden=false;$('shOk').textContent='Conferma';
+});
+$('shOk').addEventListener('click',async()=>{
+  if(!resoSel||!resoSel.scelta)return;const r=resoSel;$('shOk').disabled=true;
+  try{ok(await sb.rpc('fs_esito_reso',{p_ordine:r.ord,p_esito:r.scelta}));chiudiSheet();toast(`Ordine #${r.ord.slice(-6)}: ${RESO[r.scelta].split(' →')[0].toLowerCase()}`);await carica();document.querySelector(`#stList details[data-id="${r.ord}"]`)?.scrollIntoView({block:'center'})}
+  catch(err){toast('Non riuscito: '+(err?.message||err))}
+  finally{$('shOk').disabled=false}
+});
+
+// ---------- Cover già stampate (da resi) ----------
+function renderStampate(){
+  const l=S.stamp||[];$('stampBox').hidden=!l.length;
+  $('stampList').innerHTML=l.map(x=>`<div class="voce"><span>${esc(nome(x.modello))} <span class="mut">· ${esc(x.grafica||'grafica?')}${Number(x.qta)>1?' ×'+Number(x.qta):''}</span></span><button type="button" class="ghost" data-stdel="${Number(x.id)}" style="min-height:34px;padding:0 10px">Usata / tolta</button></div>`).join('');
+}
+$('stampList').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-stdel]');if(!b)return;
+  if(!confirm('Togliere questa cover dalle già stampate (venduta, regalata o buttata)?'))return;
+  try{ok(await sb.from('fs_stampate').delete().eq('id',Number(b.dataset.stdel)));toast('Tolta');carica()}catch(err){toast('Non riuscito')}
 });
 
 $('senzaBox').addEventListener('click',()=>{document.querySelector('nav button[data-v=stampa]')?.click();setTimeout(()=>{const el=document.querySelector('.od.senzacover');if(el){el.open=true;el.scrollIntoView({behavior:'smooth',block:'center'})}},150)});
