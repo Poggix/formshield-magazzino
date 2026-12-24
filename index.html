@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261224124544">
+<meta name="fs-version" content="20261224194922">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -395,6 +395,13 @@ document.querySelectorAll('nav button').forEach(b=>b.addEventListener('click',()
 try{const vv=sessionStorage.getItem('fs-vista');if(vv&&vv!=='scorte')document.querySelector('nav button[data-v="'+vv+'"]')?.click()}catch(_){}
 
 const nome=k=>S.mod.find(m=>m.slug===k)?.nome||k;
+// Ora italiana ovunque ti trovi (es. Marocco, Hong Kong): date e orari sempre su Europe/Rome
+const TZ='Europe/Rome';
+['toLocaleString','toLocaleDateString','toLocaleTimeString'].forEach(f=>{const orig=Date.prototype[f];Date.prototype[f]=function(l,o){return orig.call(this,l,Object.assign({timeZone:TZ},o||{}))}});
+const pezziRoma=ts=>{const p={};new Intl.DateTimeFormat('en-GB',{timeZone:TZ,year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date(ts)).forEach(x=>p[x.type]=Number(x.value));return p};
+const scartoRoma=ts=>{const p=pezziRoma(ts);return Date.UTC(p.year,p.month-1,p.day,p.hour,p.minute,p.second)-Math.floor(ts/1000)*1000};
+const mezzRoma=(y,m,d)=>{const u=Date.UTC(y,m-1,d);return u-scartoRoma(u-2*3600e3)};
+const oggiRoma=()=>{const p=pezziRoma(Date.now());return mezzRoma(p.year,p.month,p.day)};
 const ora=d=>d?new Date(d).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
 function ordiniSenzaCover(){
   // per ogni modello in negativo, gli ultimi N ordini che l'hanno usato (N = quanto sei sotto zero)
@@ -714,10 +721,10 @@ $('periodo').addEventListener('click',e=>{const b=e.target.closest('button[data-
 ['dDa','dA'].forEach(id=>$(id).addEventListener('change',()=>renderReport()));
 const eur=x=>(Number(x)||0).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
 function ordiniPeriodo(){
-  const now=new Date();let da=0,a=Infinity;const mezz=d=>{d.setHours(0,0,0,0);return d.getTime()};
-  if(periodo==='oggi')da=mezz(new Date());
-  else if(periodo==='ieri'){a=mezz(new Date());da=a-864e5}
-  else if(periodo==='date'){const x=$('dDa').value,y=$('dA').value;if(x)da=mezz(new Date(x+'T00:00'));if(y)a=mezz(new Date(y+'T00:00'))+864e5}
+  const now=new Date();let da=0,a=Infinity;const giorno=v=>{const [y,m,d]=v.split('-').map(Number);return mezzRoma(y,m,d)};
+  if(periodo==='oggi')da=oggiRoma();
+  else if(periodo==='ieri'){a=oggiRoma();da=a-864e5}
+  else if(periodo==='date'){const x=$('dDa').value,y=$('dA').value;if(x)da=giorno(x);if(y)a=giorno(y)+864e5}
   else if(periodo!=='tutto')da=now.getTime()-Number(periodo)*86400000;
   return S.ord.filter(o=>{const t=new Date(o.data).getTime();return o.stato==='valido'&&t>=da&&t<a});
 }
