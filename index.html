@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261217202100">
+<meta name="fs-version" content="20261224124544">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -270,7 +270,7 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
   </div>
   <div class="box">
     <h2>Ordini TikTok</h2>
-    <p class="mut" style="margin:0">Arrivano da soli: TikTok → Base.com → magazzino, ogni 2 minuti.</p>
+    <p class="mut" style="margin:0">Arrivano da soli da TikTok Shop, ogni 2 minuti.</p>
     <button type="button" id="syncBtn">Sincronizza ora</button>
     <p class="mut" id="syncInfo" style="margin:0">–</p>
     <p class="mut" id="ttInfo" style="margin:0">–</p>
@@ -440,7 +440,7 @@ async function carica(){
     const [mod,mov,ord,par,sy,stp]=await Promise.all([
       sb.from('fs_scorte').select('slug,nome,soglia,scorta,usate').order('posizione'),
       sb.from('fs_movimenti').select('id,modello,qta,tipo,nota,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
-      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato,tt_det,cliente,spedizione,reso').order('data',{ascending:false}).limit(1000),
+      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato,tt_det,cliente,spedizione,reso,annullo_motivo,annullo_da,annullo_il').order('data',{ascending:false}).limit(1000),
       sb.from('fs_parametri').select('key,value,etichetta'),
       sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore,tt_ultimo,tt_esito').eq('id',1).maybeSingle(),
       sb.from('fs_stampate').select('id,ordine_id,modello,grafica,qta,created_at').order('created_at',{ascending:false})]);
@@ -656,7 +656,14 @@ function renderStampa(){
     const riga=(t,v,b)=>`<div class="voce"><span>${t}</span>${b?'<b>':'<span>'}${v}${b?'</b>':'</span>'}</div>`;
     const meno=v=>v?eur(-v):'—';
     let dt='';
-    if(ann)dt=riga('Stato','Annullato · la cover è tornata in magazzino');
+    if(ann){
+      const DA={BUYER:'Cliente',SELLER:'Tu (venditore)',SYSTEM:'TikTok (automatico)',OPERATOR:'TikTok (assistenza)'};
+      dt=riga('Stato','Annullato');
+      dt+=riga('Annullato da',o.annullo_da?(DA[o.annullo_da]||esc(o.annullo_da)):'<span class="mut">non indicato</span>',1);
+      dt+=riga('Motivo',o.annullo_motivo?esc(o.annullo_motivo):'<span class="mut">non indicato</span>');
+      if(o.annullo_il)dt+=riga('Quando',esc(new Date(o.annullo_il).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})));
+      dt+=riga('Magazzino','La cover non è scalata (o è già tornata in magazzino)');
+    }
     else if(e.rimb){
       dt+=riga('Stato','Rimborsato da TikTok')+riga('Corrispettivi','Non va segnato',1);
       dt+=`<div class="cusata"><span>Cover del rimborso: <b>${o.reso?esc(RESO[o.reso]):'<span style="color:var(--red)">da indicare</span>'}</b></span><button type="button" class="ghost" data-reso="${esc(o.id)}">${o.reso?'Cambia':'Indica'}</button></div>`;
@@ -673,7 +680,7 @@ function renderStampa(){
       if(e.nodet)dt+=riga('Costi TikTok (dettaglio non letto)',meno(e.nodet));
       if(e.reale)dt+=riga('Ti versa TikTok',eur(Number(o.tt_netto))+(e.liquidato?' · pagato':' · in attesa'));
       dt+=riga('Cover, stampa e imballo',meno(e.cover+e.stampa+e.imballo))+riga('Tasse',meno(e.tasse))+riga('Guadagno netto',eur(e.netto),1);
-      if(e.stima)dt+=`<p class="mut" style="margin:6px 0 0">~ = stima basata sulla media dei tuoi ordini. I valori veri arrivano quando apri Seller Center (Safari su iPhone o Chrome sul PC).</p>`;
+      if(e.stima)dt+=`<p class="mut" style="margin:6px 0 0">~ = stima basata sulla media dei tuoi ordini. I valori veri arrivano da soli da TikTok entro 10 minuti.</p>`;
     }
     if(!ann&&!e.rimb)righeDi(o).forEach(r=>{const u=r.usata||r.modello;dt+=`<div class="cusata"><span>Cover usata${righeDi(o).length>1?' per '+esc(nome(r.modello)):''}: <b>${esc(nome(u))}</b>${u!==r.modello?' <span class="tag rosso" style="margin-left:4px">cambiata</span>':''}</span><button type="button" class="ghost" data-cambia="${esc(o.id)}" data-mod="${esc(r.modello)}" data-usata="${esc(u)}">Cambia</button></div>`});
     dt+=`<p class="mut" style="margin:6px 0 0;font-size:12px">Ordine ${esc(o.id)} · ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))}</p>`;
