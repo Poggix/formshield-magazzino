@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261224194922">
+<meta name="fs-version" content="20261226000338">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -22,7 +22,7 @@
    PICTURE: lista dei 28 modelli con numero e pulsanti − / +
    COLOUR+TYPE: bianco, nero, vermiglio per il sottoscorta; Sofia Sans Condensed + Instrument Sans
    LAYOUT: testata con totali, ricerca, lista, barra in basso (Scorte, Carico, Ordini, Storico) */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111,#f3ece8);--mut:light-dark(#6b6461,#a8a09b);--line:light-dark(#e6e1de,#2e2724);--card:light-dark(#f6f4f2,#1c1613);--red:light-dark(#d63a16,#ff6a45);--nav:72px}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#120d0b);--ink:light-dark(#111,#f3ece8);--mut:light-dark(#6b6461,#a8a09b);--line:light-dark(#e6e1de,#2e2724);--card:light-dark(#f6f4f2,#1c1613);--red:light-dark(#d63a16,#ff6a45);--zero:light-dark(#c4001d,#ff2e4a);--okc:light-dark(#1d7a3a,#5fd08a);--nav:72px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
@@ -100,6 +100,11 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 .m .s{font-size:12px;color:var(--mut)}
 .m .big{font-size:38px;min-width:2ch;text-align:center}
 .m.low .big{color:var(--red)}
+.m.zero{border:2px solid var(--zero)}
+.m.zero .big{color:var(--zero)}
+.m .tt{font-size:12px;font-weight:600;margin-top:2px;line-height:1.3}
+.m .tt.ok{color:var(--okc)}
+.m .tt.ko{color:var(--zero)}
 .m button{width:48px;padding:0;font-size:24px;line-height:1}
 .m button.ghost{border-color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:calc(var(--nav) + 16px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:20;max-width:calc(100vw - 32px)}
@@ -418,6 +423,14 @@ function renderSenza(){
   b.hidden=false;
   b.innerHTML=`🚨 Ordini senza cover: ${neg.map(m=>esc(m.nome)+' ('+m.scorta+')').join(', ')}<small>Hai venduto cover che non hai. Tocca qui: nell'ordine scegli la cover compatibile che usi, oppure riordinala.</small>`;
 }
+// Stato su TikTok di un modello finito: 0 su tutte le cover oppure quali grafiche sono ancora in vendita
+function statoTT(k){
+  const t=S.tt&&S.tt[k];
+  if(!t||!t.totale)return '<div class="tt mut">Su TikTok: controllo in corso…</div>';
+  if(!t.disponibili)return `<div class="tt ok">✓ Su TikTok: 0 su tutte le ${t.totale} cover</div>`;
+  const g=t.grafiche_disponibili||[],nomi=g.slice(0,3).map(esc).join(', ')+(g.length>3?` e altre ${g.length-3}`:'');
+  return `<div class="tt ko">⚠ Su TikTok ancora in vendita su ${t.disponibili} cover di ${t.totale}: ${nomi}. Le azzero io in automatico.</div>`;
+}
 function render(){try{renderStampate()}catch(_){}
   renderSenza();
   let tot=0,low=0,sold=0;
@@ -428,7 +441,7 @@ function render(){try{renderStampate()}catch(_){}
   const o=$('ord').value;
   if(o==='scorta')list=[...list].sort((a,b)=>a.scorta-b.scorta);
   if(o==='vendite')list=[...list].sort((a,b)=>b.usate-a.usate);
-  $('list').innerHTML=list.map(m=>{const lo=m.scorta<=m.soglia;return `<div class="m${lo?' low':''}"><div><div class="n">${esc(m.nome)}</div><div class="s">${lo?'Sotto soglia ('+m.soglia+')':'Usate '+m.usate}</div></div><button class="ghost" data-k="${esc(m.slug)}" data-d="-1" aria-label="Togli una cover ${esc(m.nome)}">−</button><div class="big">${m.scorta}</div><button data-k="${esc(m.slug)}" data-d="1" aria-label="Aggiungi una cover ${esc(m.nome)}">+</button></div>`}).join('')||`<p class="mut">${S.mod.length?'Nessun modello trovato.':'Caricamento…'}</p>`;
+  $('list').innerHTML=list.map(m=>{const zero=m.scorta<=0,lo=!zero&&m.scorta<=m.soglia;return `<div class="m${zero?' zero':lo?' low':''}"><div><div class="n">${esc(m.nome)}</div><div class="s">${zero?'Finite':lo?'Sotto soglia ('+m.soglia+')':'Usate '+m.usate}</div>${zero?statoTT(m.slug):''}</div><button class="ghost" data-k="${esc(m.slug)}" data-d="-1" aria-label="Togli una cover ${esc(m.nome)}">−</button><div class="big">${m.scorta}</div><button data-k="${esc(m.slug)}" data-d="1" aria-label="Aggiungi una cover ${esc(m.nome)}">+</button></div>`}).join('')||`<p class="mut">${S.mod.length?'Nessun modello trovato.':'Caricamento…'}</p>`;
   if(!document.activeElement?.closest('#soglie'))$('soglie').innerHTML=S.mod.map(m=>`<label><span>${esc(m.nome)}</span><input type="number" inputmode="numeric" min="0" data-s="${esc(m.slug)}" value="${m.soglia}"></label>`).join('');
   const opts=S.mod.map(m=>`<option value="${esc(m.slug)}">${esc(m.nome)}</option>`).join('');
   ['cMod','kMod'].forEach(id=>{const el=$(id),v=el.value;if(el.options.length!==S.mod.length){el.innerHTML=opts;if(v)el.value=v}});
@@ -444,14 +457,15 @@ $('q').addEventListener('input',render);$('ord').addEventListener('change',rende
 
 async function carica(){
   try{
-    const [mod,mov,ord,par,sy,stp]=await Promise.all([
+    const [mod,mov,ord,par,sy,stp,tts]=await Promise.all([
       sb.from('fs_scorte').select('slug,nome,soglia,scorta,usate').order('posizione'),
       sb.from('fs_movimenti').select('id,modello,qta,tipo,nota,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
       sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato,tt_det,cliente,spedizione,reso,annullo_motivo,annullo_da,annullo_il').order('data',{ascending:false}).limit(1000),
       sb.from('fs_parametri').select('key,value,etichetta'),
       sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore,tt_ultimo,tt_esito').eq('id',1).maybeSingle(),
-      sb.from('fs_stampate').select('id,ordine_id,modello,grafica,qta,created_at').order('created_at',{ascending:false})]);
-    S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.par=Object.fromEntries(ok(par).map(r=>[r.key,{v:Number(r.value),e:r.etichetta}]));S.sync=ok(sy);S.stamp=stp&&!stp.error?(stp.data||[]):[];if(S.mod.length)controllaNuovi();
+      sb.from('fs_stampate').select('id,ordine_id,modello,grafica,qta,created_at').order('created_at',{ascending:false}),
+      sb.from('fs_tt_scorte').select('modello,totale,disponibili,grafiche_disponibili,aggiornato')]);
+    S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.par=Object.fromEntries(ok(par).map(r=>[r.key,{v:Number(r.value),e:r.etichetta}]));S.sync=ok(sy);S.stamp=stp&&!stp.error?(stp.data||[]):[];S.tt=tts&&!tts.error?Object.fromEntries((tts.data||[]).map(r=>[r.modello,r])):{};if(S.mod.length)controllaNuovi();
     if(!S.mod.length)$('stato').textContent='Account non autorizzato a vedere il magazzino.';
     else $('stato').textContent='Aggiornato '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
     render();
