@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261226000338">
+<meta name="fs-version" content="20261226001217">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -191,6 +191,8 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
 .rank .rw .t{display:flex;justify-content:space-between;gap:8px;font-size:14px}
 .rank .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .rank .bar i{display:block;height:100%;background:var(--ink)}
+.rank details.rw>summary{list-style:none;cursor:pointer}
+.rank details.rw>summary::-webkit-details-marker{display:none}
 .riordino{display:grid;gap:4px}
 .riordino div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
 
@@ -460,7 +462,7 @@ async function carica(){
     const [mod,mov,ord,par,sy,stp,tts]=await Promise.all([
       sb.from('fs_scorte').select('slug,nome,soglia,scorta,usate').order('posizione'),
       sb.from('fs_movimenti').select('id,modello,qta,tipo,nota,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
-      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato,tt_det,cliente,spedizione,reso,annullo_motivo,annullo_da,annullo_il').order('data',{ascending:false}).limit(1000),
+      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato,tt_det,cliente,spedizione,reso,annullo_motivo,annullo_da,annullo_il,tt_stato,spedire_entro,spedito_il,destinatario').order('data',{ascending:false}).limit(1000),
       sb.from('fs_parametri').select('key,value,etichetta'),
       sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore,tt_ultimo,tt_esito').eq('id',1).maybeSingle(),
       sb.from('fs_stampate').select('id,ordine_id,modello,grafica,qta,created_at').order('created_at',{ascending:false}),
@@ -664,6 +666,19 @@ function econ(o){
   e.netto=e.vendite-e.tiktok-e.cover-e.stampa-e.imballo-e.tasse;
   return e;
 }
+// Scadenza spedizione TikTok (da spedire entro) e stato dell'ordine
+const STATI_TT={AWAITING_SHIPMENT:'Da spedire',AWAITING_COLLECTION:'Spedito, attende il ritiro',IN_TRANSIT:'In viaggio',DELIVERED:'Consegnato',COMPLETED:'Completato'};
+function statoSped(o){
+  const fmt=t=>new Date(t).toLocaleString('it-IT',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).replace(/\./g,'');
+  if(o.tt_stato==='AWAITING_SHIPMENT'&&o.spedire_entro){
+    const t=new Date(o.spedire_entro).getTime(),ore=(t-Date.now())/36e5;
+    if(ore<=0)return{tag:'<span class="tag rosso">In ritardo</span>',testo:`<span style="color:var(--zero)">Scadenza passata (${esc(fmt(t))}): spedisci subito</span>`};
+    if(ore<=24)return{tag:`<span class="tag rosso">Spedisci entro ${ore<1?'1 ora':Math.floor(ore)+' ore'}</span>`,testo:`Da spedire entro ${esc(fmt(t))}`};
+    return{tag:`<span class="tag">Spedire entro ${esc(fmt(t).split(',')[0])}</span>`,testo:`Da spedire entro ${esc(fmt(t))}`};
+  }
+  if(o.tt_stato&&STATI_TT[o.tt_stato])return{tag:'',testo:STATI_TT[o.tt_stato]+(o.spedito_il?' · spedito '+esc(fmt(o.spedito_il)):'')};
+  return null;
+}
 function renderStampa(){
   const oo=[...S.ord].sort((a,b)=>String(b.data).localeCompare(String(a.data)));
   const aperti=new Set([...document.querySelectorAll('#stList details[open]')].map(d=>d.dataset.id));const gruppi=[];let gPrec='';const SC=ordiniSenzaCover();
@@ -673,7 +688,7 @@ function renderStampa(){
     const ann=o.stato!=='valido';const e=econ(o);const r0=righeDi(o)[0]||{};
     const cnt={};righeDi(o).forEach(r=>{const k=nome(r.modello);cnt[k]=(cnt[k]||0)+Number(r.qta||1)});const titolo=Object.entries(cnt).map(([k,n])=>k+(n>1?' ×'+n:'')).join(', ')||'Ordine';
     const graf=([...new Set(righeDi(o).map(r=>r.grafica).filter(Boolean))].join(', ')||'Grafica non indicata')+righeDi(o).filter(r=>r.usata&&r.usata!==r.modello).map(r=>' · cover '+nome(r.usata)).join('');
-    const senzaC=SC.has(o.id);const tag=ann?'<span class="tag">Annullato</span>':e.rimb?'<span class="tag rosso">Rimborsato</span>':senzaC?'<span class="tag rosso">Senza cover</span>':e.campione?'<span class="tag">Campione</span>':'';
+    const sp=statoSped(o);const senzaC=SC.has(o.id);const tag=(sp&&!ann&&!e.rimb?sp.tag:'')+(ann?'<span class="tag">Annullato</span>':e.rimb?'<span class="tag rosso">Rimborsato</span>':senzaC?'<span class="tag rosso">Senza cover</span>':e.campione?'<span class="tag">Campione</span>':'');
     const riga=(t,v,b)=>`<div class="voce"><span>${t}</span>${b?'<b>':'<span>'}${v}${b?'</b>':'</span>'}</div>`;
     const meno=v=>v?eur(-v):'—';
     let dt='';
@@ -703,9 +718,11 @@ function renderStampa(){
       dt+=riga('Cover, stampa e imballo',meno(e.cover+e.stampa+e.imballo))+riga('Tasse',meno(e.tasse))+riga('Guadagno netto',eur(e.netto),1);
       if(e.stima)dt+=`<p class="mut" style="margin:6px 0 0">~ = stima basata sulla media dei tuoi ordini. I valori veri arrivano da soli da TikTok entro 10 minuti.</p>`;
     }
+    if(sp&&!ann&&!e.rimb)dt=riga('Spedizione',sp.testo,1)+dt;
+    if(o.destinatario)dt=riga('Destinatario',esc(o.destinatario))+dt;
     if(!ann&&!e.rimb)righeDi(o).forEach(r=>{const u=r.usata||r.modello;dt+=`<div class="cusata"><span>Cover usata${righeDi(o).length>1?' per '+esc(nome(r.modello)):''}: <b>${esc(nome(u))}</b>${u!==r.modello?' <span class="tag rosso" style="margin-left:4px">cambiata</span>':''}</span><button type="button" class="ghost" data-cambia="${esc(o.id)}" data-mod="${esc(r.modello)}" data-usata="${esc(u)}">Cambia</button></div>`});
     dt+=`<p class="mut" style="margin:6px 0 0;font-size:12px">Ordine ${esc(o.id)} · ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))}</p>`;
-    const meta=['#'+String(o.id).slice(-6),o.cliente?'@'+o.cliente:''].filter(Boolean).join(' · ');
+    const meta=['#'+String(o.id).slice(-6),o.cliente?'@'+o.cliente:'',o.destinatario||''].filter(Boolean).join(' · ');
     const versa=e.rimb?eur(0):e.reale?eur(Number(o.tt_netto)):(e.campione?'—':'~'+eur(e.vendite-e.tiktok));
     G.n++;if(!ann){G.net+=e.netto;G.inc+=e.vendite}
     G.h+=`<details data-id="${esc(o.id)}"${aperti.has(o.id)?' open':''} class="od${senzaC?' senzacover':''}"${ann?' style="opacity:.55"':''}><summary><div class="w"><div class="t1">${esc(titolo)}</div><div class="t2">${esc(graf)}</div><div class="t3">${tag}${esc(meta)}</div></div>${ann?'<div class="v">—</div>':`<div class="v vt">${versa}<small>da TikTok</small></div><div class="v vn${e.netto<0?' neg':''}">${eur(e.netto)}<small>netto tuo</small></div>`}</summary><div class="dt">${dt}</div></details>`;
@@ -714,14 +731,25 @@ function renderStampa(){
 }
 
 // ---------- Da riordinare ----------
+// Quante cover vendi al giorno per modello (ultimi 30 giorni, rimborsi esclusi)
+function venditeModelli(giorni=30){
+  const da=Date.now()-giorni*864e5,v={};
+  S.ord.forEach(o=>{if(o.stato!=='valido'||new Date(o.data).getTime()<da)return;let e;try{e=econ(o)}catch(_){e={}}if(e.rimb)return;righeDi(o).forEach(r=>{const k=r.usata||r.modello;v[k]=(v[k]||0)+Number(r.qta||1)})});
+  return v;
+}
 function listaRiordino(){
-  const obiettivo=S.par.scorta_obiettivo?.v||10;
-  return S.mod.filter(m=>m.scorta<=m.soglia).map(m=>({nome:m.nome,scorta:m.scorta,qta:Math.max(1,obiettivo-Math.max(0,m.scorta))}));
+  const cop=S.par.giorni_copertura?.v||21,cons=S.par.giorni_consegna?.v||7,v=venditeModelli(30);
+  return S.mod.map(m=>{const al=(v[m.slug]||0)/30,sc=Math.max(0,m.scorta),gg=al?sc/al:Infinity;
+    if(!(m.scorta<=m.soglia||gg<=cons))return null;
+    const qta=al?Math.max(1,Math.ceil(al*(cop+cons))-sc):Math.max(1,m.soglia+1-sc);
+    return{nome:m.nome,scorta:m.scorta,qta,sett:al*7,gg};
+  }).filter(Boolean).sort((a,b)=>a.gg-b.gg);
 }
 function renderRiordino(){
   const l=listaRiordino();
-  $('roInfo').textContent=l.length?`${l.length} modelli sotto soglia. A sinistra quante ne hai, a destra quante ordinarne per arrivare a ${S.par.scorta_obiettivo?.v||10}.`:'Nessun modello sotto soglia.';
-  $('roList').innerHTML=l.map(x=>`<div><span>${esc(x.nome)} <span class="mut">· ne hai ${x.scorta}</span></span><b>ordina +${x.qta}</b></div>`).join('');
+  const cop=S.par.giorni_copertura?.v||21,cons=S.par.giorni_consegna?.v||7;
+  $('roInfo').textContent=l.length?`${l.length} modelli da riordinare. Quantità calcolate sulle vendite degli ultimi 30 giorni: coprono ${cons} giorni di consegna + ${cop} giorni di vendita (si cambiano in Impostazioni → Costi).`:'Nessun modello da riordinare.';
+  $('roList').innerHTML=l.map(x=>`<div><span>${esc(x.nome)} <span class="mut">· ne hai ${x.scorta} · ${x.sett?`vendi ~${x.sett<1?x.sett.toFixed(1).replace('.',','):Math.round(x.sett)}/sett · ${x.gg<=0?'finite':'finisce tra '+Math.max(1,Math.round(x.gg))+' gg'}`:'nessuna vendita in 30 gg'}</span></span><b>ordina +${x.qta}</b></div>`).join('');
   $('roCopia').hidden=!l.length;
 }
 $('roCopia').addEventListener('click',async()=>{
@@ -751,6 +779,7 @@ function renderCorrispettivi(){
   const rim=rr.length?`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div class="voce"><span style="color:var(--red);font-weight:700">Rimborsati · NON vanno segnati</span><span></span></div>${rr.map(({o})=>{const d=new Date(o.data);return `<div class="voce" style="opacity:.75"><span><s>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} · ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</s> <span class="tag rosso">Rimborsato</span></span><b><s>${eur(righeDi(o).reduce((b,r)=>b+Number(r.prezzo||16.99)*Number(r.qta||1),0))}</s></b></div>`}).join('')}<p class="mut" style="margin:4px 0 0;font-size:12px">Se uno di questi l'avevi già registrato sull'AdE, va stornato.</p></div>`:'';
   $('corrisp').innerHTML=(vv.length?righe+`<div class="voce" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Totale (${vv.length} vendite)</span><b>${eur(tot)}</b></div>`:'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>')+rim;
 }
+const nomeGraf=x=>String(x||'').replace(/\s*\|.*$/,'').replace(/^(FormShield\s+)?(Cover\s+)?/i,'').trim();
 function renderReport(){
   const P=k=>S.par[k]?.v||0;
   const ord=ordiniPeriodo();
@@ -761,10 +790,15 @@ function renderReport(){
   const r=(t,v)=>v?`<div class="voce"><span>${t}</span><span>${eur(-v)}</span></div>`:'';
   const fonte=!ord.length?'':T.stime?`${T.stime} ordini ancora stimati: i valori veri arrivano dal prossimo aggiornamento TikTok.`:T.attesa?'Valori di TikTok Finanza; alcuni ordini non sono ancora stati pagati da TikTok.':'Valori di TikTok Finanza.';
   $('contiVoci').innerHTML=r('Commissione TikTok',T.commissione)+r('GMV Max (pubblicità)',T.gmvmax)+r('Commissione affiliati',T.affiliati)+r('Spedizione',T.spedizione)+r('Spedizione campioni gratuiti (stima)',T.spedcamp)+r('Altri costi TikTok',T.altro)+r('Costi TikTok senza dettaglio (aggiorna lo script)',T.nodet)+r(`Cover (${eur(P('costo_cover'))} l'una)`,T.cover)+r('Stampa',T.stampa)+r('Imballo',T.imballo)+r(`Tasse (${P('tasse_pct')}%)`,T.tasse)+(ord.length?`<div class="voce" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Versato TikTok medio per ordine</span><b>${eur((T.vendite-(T.commissione+T.gmvmax+T.affiliati+T.spedizione+T.spedcamp+T.altro+T.nodet))/ord.length)}</b></div><div class="voce"><span>Netto tuo medio per ordine <span class="mut">(tolte cover e tasse)</span></span><b>${eur(T.netto/ord.length)}</b></div><p class="mut" style="margin:4px 0 0">${esc(fonte)}</p>`:'');
-  const g={},m={};
-  ord.forEach(o=>righeDi(o).forEach(r=>{const q=Number(r.qta||1);g[r.grafica||'Grafica non indicata']=(g[r.grafica||'Grafica non indicata']||0)+q;m[nome(r.modello)]=(m[nome(r.modello)]||0)+q}));
+  const g={},m={},gd={};
+  ord.forEach(o=>righeDi(o).forEach(r=>{const q=Number(r.qta||1),k=nomeGraf(r.grafica)||'Grafica non indicata';g[k]=(g[k]||0)+q;m[nome(r.modello)]=(m[nome(r.modello)]||0)+q;const d=gd[k]=gd[k]||{mod:{},inc:0};d.mod[nome(r.modello)]=(d.mod[nome(r.modello)]||0)+q;d.inc+=Number(r.prezzo||16.99)*q}));
   const rk=(obj)=>{const e=Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,10);const max=Math.max(1,...e.map(x=>x[1]));return e.map(([k,v])=>`<div class="rw"><div class="t"><span>${esc(k)}</span><b>${v}</b></div><div class="bar"><i style="width:${v/max*100}%"></i></div></div>`).join('')||'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>'};
-  $('rkGraf').innerHTML=rk(g);$('rkMod').innerHTML=rk(m);
+  const tot=Object.values(g).reduce((a,b)=>a+b,0);
+  const eg=Object.entries(g).sort((a,b)=>b[1]-a[1]),maxg=Math.max(1,...eg.map(x=>x[1]));
+  const tutte=new Set();Object.values(S.tt||{}).forEach(t=>(t.grafiche_disponibili||[]).forEach(x=>tutte.add(nomeGraf(x))));S.ord.forEach(o=>righeDi(o).forEach(r=>{if(r.grafica)tutte.add(nomeGraf(r.grafica))}));
+  const zero=[...tutte].filter(x=>x&&!g[x]).sort((a,b)=>a.localeCompare(b,'it'));
+  $('rkGraf').innerHTML=(eg.length?eg.map(([k,v],i)=>{const d=gd[k],mm=Object.entries(d.mod).sort((a,b)=>b[1]-a[1]);return `<details class="rw"><summary class="t"><span>${i+1}. ${esc(k)}</span><b>${v} <span class="mut" style="font-weight:400">· ${Math.round(v/tot*100)}%</span></b></summary><div class="bar"><i style="width:${v/maxg*100}%"></i></div><div class="mut" style="font-size:13px;margin-top:4px">${mm.map(([n,q])=>esc(n)+' '+q).join(' · ')}<br>Incasso ${eur(d.inc)}</div></details>`}).join(''):'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>')+(eg.length&&zero.length?`<p class="mut" style="margin:8px 0 0;font-size:13px"><b>Nessuna vendita nel periodo (${zero.length}):</b> ${zero.map(esc).join(', ')}</p>`:'');
+  $('rkMod').innerHTML=rk(m);
   renderCorrispettivi();
 }
 
@@ -856,7 +890,7 @@ setTimeout(barkStato,2500);document.querySelector('nav button[data-v=impostazion
 // ---------- Parametri costi ----------
 function renderParametri(){
   if(document.activeElement?.closest('#parametri'))return;
-  const ordine=['costo_cover','costo_stampa','costo_imballo','tasse_pct','scorta_obiettivo','commissione_pct','costo_spedizione'];
+  const ordine=['costo_cover','costo_stampa','costo_imballo','tasse_pct','giorni_consegna','giorni_copertura','scorta_obiettivo','commissione_pct','costo_spedizione'];
   $('parametri').innerHTML=Object.entries(S.par).sort((a,b)=>(ordine.indexOf(a[0])+99)%99-(ordine.indexOf(b[0])+99)%99).map(([k,x])=>`<label><span>${esc(x.e||k)}</span><input type="number" step="0.01" min="0" data-par="${esc(k)}" value="${x.v}"></label>`).join('');
 }
 $('parametri').addEventListener('change',async e=>{const k=e.target.dataset.par;if(!k)return;const v=Number(e.target.value);if(!(v>=0))return;
