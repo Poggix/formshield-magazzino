@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261231182128">
+<meta name="fs-version" content="20261231195506">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -793,7 +793,9 @@ function renderCorrispettivi(){
   const da=vv.filter(x=>!x.o.ade_inviato_il),gia=vv.filter(x=>x.o.ade_inviato_il);
   const tDa=da.reduce((b,x)=>b+x.e.vendite,0),tGia=gia.reduce((b,x)=>b+x.e.vendite,0);
   const stato=`<div class="voce" style="padding:8px 10px;border-radius:10px;margin-bottom:6px;background:${da.length?'color-mix(in srgb,var(--red) 14%,transparent)':'color-mix(in srgb,var(--okc) 14%,transparent)'}"><span style="font-weight:700;color:${da.length?'var(--red)':'var(--okc)'}">${da.length?`Da segnare sull'AdE: ${da.length} ${da.length===1?'vendita':'vendite'}`:'✓ Tutto già segnato sull\'AdE'}</span><b>${da.length?eur(tDa):''}</b></div>`;
-  $('corrisp').innerHTML=(vv.length?stato+righe+`<div class="voce" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Totale vendite del periodo (${vv.length})</span><b>${eur(tot)}</b></div>`+(gia.length?`<div class="voce mut" style="font-size:13px"><span>di cui già segnate sull'AdE (${gia.length})</span><span>${eur(tGia)}</span></div>`:''):'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>')+rim;
+  const NP={oggi:'oggi',ieri:'ieri','7':'ultimi 7 giorni','30':'ultimi 30 giorni',tutto:'tutte le vendite',date:'date scelte da te'};
+  const per=`<p class="mut" style="margin:0 0 6px;font-size:13px">Periodo mostrato: <b>${NP[periodo]||periodo}</b>${periodo!=='tutto'?' · per vederle tutte scegli «Tutto» in cima al Report':''}</p>`;
+  $('corrisp').innerHTML=per+(vv.length?stato+righe+`<div class="voce" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Totale vendite del periodo (${vv.length})</span><b>${eur(tot)}</b></div>`+(gia.length?`<div class="voce mut" style="font-size:13px"><span>di cui già segnate sull'AdE (${gia.length})</span><span>${eur(tGia)}</span></div>`:''):'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>')+rim;
 }
 const nomeGraf=x=>String(x||'').replace(/\s*\|.*$/,'').replace(/^(FormShield\s+)?(Cover\s+)?/i,'').trim();
 function renderReport(){
