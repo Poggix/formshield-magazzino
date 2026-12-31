@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261231200451">
+<meta name="fs-version" content="20261231201349">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -282,7 +282,7 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
   </div>
   <div class="box">
     <h2>Documenti AdE</h2>
-    <p class="mut" style="margin:0">I documenti commerciali emessi sull'Agenzia delle Entrate, distinti per negozio. Tocca "Apri PDF" per vederlo, oppure "Carica PDF" se il file non è ancora nell'archivio.</p>
+    <p class="mut" style="margin:0">I documenti commerciali FormShield emessi sull'Agenzia delle Entrate. Tocca "Apri PDF" per vederlo, oppure "Carica PDF" se il file non è ancora nell'archivio.</p>
     <div id="adeDocs"></div>
     <input type="file" id="adePdf" accept="application/pdf" hidden>
   </div>
@@ -486,7 +486,7 @@ async function carica(){
       sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore,tt_ultimo,tt_esito').eq('id',1).maybeSingle(),
       sb.from('fs_stampate').select('id,ordine_id,modello,grafica,qta,created_at').order('created_at',{ascending:false}),
       sb.from('fs_tt_scorte').select('modello,totale,disponibili,grafiche_disponibili,aggiornato'),
-      sb.from('fs_ade_documenti').select('*').order('emesso_il',{ascending:false})]);
+      sb.from('fs_ade_documenti').select('*').eq('negozio','FormShield').order('emesso_il',{ascending:false})]);
     S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.par=Object.fromEntries(ok(par).map(r=>[r.key,{v:Number(r.value),e:r.etichetta}]));S.sync=ok(sy);S.stamp=stp&&!stp.error?(stp.data||[]):[];S.ade=ade&&!ade.error?(ade.data||[]):[];S.tt=tts&&!tts.error?Object.fromEntries((tts.data||[]).map(r=>[r.modello,r])):{};if(S.mod.length)controllaNuovi();
     if(!S.mod.length)$('stato').textContent='Account non autorizzato a vedere il magazzino.';
     else $('stato').textContent='Aggiornato '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
@@ -792,7 +792,7 @@ function ordiniPeriodo(){
 }
 
 // ---------- Archivio documenti AdE (PDF) ----------
-const COL_NEG={FormShield:'var(--red)',PokeChiacchere:'var(--okc)'};
+const COL_NEG={FormShield:'var(--red)'};
 let adeDocSel=null;
 function renderAdeDocs(){
   const l=S.ade||[];
