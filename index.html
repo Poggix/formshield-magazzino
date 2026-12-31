@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261231201349">
+<meta name="fs-version" content="20261231201828">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -277,6 +277,10 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
       <button type="button" data-p="mesescorso" aria-pressed="false">Mese scorso</button>
       <button type="button" data-p="anno" aria-pressed="false">Quest'anno</button>
       <button type="button" data-p="tutto" aria-pressed="true">Tutto</button>
+    </div>
+    <div class="seg" id="ordineAde" style="margin:0 0 6px">
+      <button type="button" data-o="desc" aria-pressed="true">Più recenti in cima</button>
+      <button type="button" data-o="asc" aria-pressed="false">Più vecchie in cima</button>
     </div>
     <div id="corrisp"></div>
   </div>
@@ -819,7 +823,8 @@ function renderStorni(){
 $('stornoList').addEventListener('click',async e=>{const b=e.target.closest('button[data-storno]');if(!b)return;
   try{ok(await sb.from('fs_ordini').update({ade_stornato_il:new Date().toISOString()}).eq('id',b.dataset.storno));toast('Segnato come stornato');await carica()}catch(err){toast('Non salvato')}});
 // Filtro temporale della scheda AdE, indipendente dal periodo del Report
-let periodoAde='tutto';
+let periodoAde='tutto',ordineAde='desc';
+try{ordineAde=localStorage.getItem('fs-ordine-ade')||'desc'}catch(_){}
 function ordiniAde(){
   const p=pezziRoma(Date.now());let da=0,a=Infinity;
   if(periodoAde==='oggi')da=oggiRoma();
@@ -828,9 +833,11 @@ function ordiniAde(){
   else if(periodoAde==='anno')da=mezzRoma(p.year,1,1);
   return S.ord.filter(o=>{const t=new Date(o.data).getTime();return o.stato==='valido'&&t>=da&&t<a&&(periodoAde!=='dasegnare'||!o.ade_inviato_il)});
 }
+$('ordineAde').addEventListener('click',e=>{const b=e.target.closest('button[data-o]');if(!b)return;ordineAde=b.dataset.o;try{localStorage.setItem('fs-ordine-ade',ordineAde)}catch(_){}renderCorrispettivi()});
 $('periodoAde').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;periodoAde=b.dataset.p;document.querySelectorAll('#periodoAde button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));renderCorrispettivi()});
 function renderCorrispettivi(){
-  const tutti=ordiniAde().map(o=>({o,e:econ(o)})).filter(x=>!x.e.campione).sort((a,b)=>String(a.o.data).localeCompare(String(b.o.data)));
+  document.querySelectorAll('#ordineAde button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.o===ordineAde?'true':'false'));
+  const tutti=ordiniAde().map(o=>({o,e:econ(o)})).filter(x=>!x.e.campione).sort((a,b)=>ordineAde==='asc'?String(a.o.data).localeCompare(String(b.o.data)):String(b.o.data).localeCompare(String(a.o.data)));
   const vv=tutti.filter(x=>!x.e.rimb),rr=tutti.filter(x=>x.e.rimb);
   let tot=0;
   const righe=vv.map(({o,e})=>{tot+=e.vendite;const d=new Date(o.data);return `<div class="voce"><span>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} <span class="mut">· ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</span>${o.ade_inviato_il?` <span class="tag" title="${esc(o.ade_doc||'')}">✓ AdE ${esc(String(o.ade_doc||'').split('-').pop())}</span>`:''}</span><b>${eur(e.vendite)}</b></div>`}).join('');
