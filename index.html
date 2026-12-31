@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261226001217">
+<meta name="fs-version" content="20261231032140">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -262,6 +262,11 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <div id="contiVoci"></div>
     <p class="mut" style="margin:0">I costi TikTok sono quelli veri di TikTok Finanza. Costo cover, stampa, imballo e tasse si cambiano in Impostazioni → Costi.</p>
   </div>
+  <div class="box" id="stornoBox" hidden style="border:2px solid var(--zero)">
+    <h2 style="color:var(--zero)">Da stornare sull'AdE</h2>
+    <p class="mut" style="margin:0">Vendite già segnate sull'Agenzia delle Entrate e poi rimborsate o annullate. Sull'AdE fai un <b>Reso</b> sul documento indicato, poi tocca "Stornato".</p>
+    <div id="stornoList"></div>
+  </div>
   <div class="box">
     <h2>Corrispettivi, vendita per vendita</h2>
     <p class="mut" style="margin:0">Importo da segnare su AdE per ogni vendita: prezzo della cover, meno gli sconti fatti da te; gli sconti pagati da TikTok restano dentro, la spedizione no. Campioni gratuiti esclusi.</p>
@@ -462,7 +467,7 @@ async function carica(){
     const [mod,mov,ord,par,sy,stp,tts]=await Promise.all([
       sb.from('fs_scorte').select('slug,nome,soglia,scorta,usate').order('posizione'),
       sb.from('fs_movimenti').select('id,modello,qta,tipo,nota,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
-      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato,tt_det,cliente,spedizione,reso,annullo_motivo,annullo_da,annullo_il,tt_stato,spedire_entro,spedito_il,destinatario').order('data',{ascending:false}).limit(1000),
+      sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato,tt_det,cliente,spedizione,reso,annullo_motivo,annullo_da,annullo_il,tt_stato,spedire_entro,spedito_il,destinatario,ade_doc,ade_inviato_il,ade_stornato_il').order('data',{ascending:false}).limit(1000),
       sb.from('fs_parametri').select('key,value,etichetta'),
       sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore,tt_ultimo,tt_esito').eq('id',1).maybeSingle(),
       sb.from('fs_stampate').select('id,ordine_id,modello,grafica,qta,created_at').order('created_at',{ascending:false}),
@@ -771,11 +776,19 @@ function ordiniPeriodo(){
   return S.ord.filter(o=>{const t=new Date(o.data).getTime();return o.stato==='valido'&&t>=da&&t<a});
 }
 
+// ---------- Storni AdE: vendite già inviate all'AdE e poi rimborsate o annullate ----------
+function daStornare(){return S.ord.filter(o=>o.ade_inviato_il&&!o.ade_stornato_il&&(o.stato!=='valido'||isRimb(o)))}
+function renderStorni(){
+  const l=daStornare();$('stornoBox').hidden=!l.length;
+  $('stornoList').innerHTML=l.map(o=>{const imp=righeDi(o).reduce((b,r)=>b+Number(r.prezzo||16.99)*Number(r.qta||1),0);return `<div class="voce" style="align-items:center;gap:8px"><span><b>${esc(o.id)}</b>${o.cliente?' · '+esc(o.cliente):''}<br><span class="mut" style="font-size:13px">${o.stato!=='valido'?'Annullato':'Rimborsato'} · ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))} · documento ${esc(o.ade_doc||'?')} del ${esc(new Date(o.ade_inviato_il).toLocaleDateString('it-IT'))}</span></span><span style="display:flex;gap:8px;align-items:center"><b>${eur(imp)}</b><button type="button" class="ghost" data-storno="${esc(o.id)}" style="min-height:36px;padding:0 10px">Stornato</button></span></div>`}).join('');
+}
+$('stornoList').addEventListener('click',async e=>{const b=e.target.closest('button[data-storno]');if(!b)return;
+  try{ok(await sb.from('fs_ordini').update({ade_stornato_il:new Date().toISOString()}).eq('id',b.dataset.storno));toast('Segnato come stornato');await carica()}catch(err){toast('Non salvato')}});
 function renderCorrispettivi(){
   const tutti=ordiniPeriodo().map(o=>({o,e:econ(o)})).filter(x=>!x.e.campione).sort((a,b)=>String(a.o.data).localeCompare(String(b.o.data)));
   const vv=tutti.filter(x=>!x.e.rimb),rr=tutti.filter(x=>x.e.rimb);
   let tot=0;
-  const righe=vv.map(({o,e})=>{tot+=e.vendite;const d=new Date(o.data);return `<div class="voce"><span>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} <span class="mut">· ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</span></span><b>${eur(e.vendite)}</b></div>`}).join('');
+  const righe=vv.map(({o,e})=>{tot+=e.vendite;const d=new Date(o.data);return `<div class="voce"><span>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} <span class="mut">· ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</span>${o.ade_inviato_il?' <span class="tag">✓ AdE</span>':''}</span><b>${eur(e.vendite)}</b></div>`}).join('');
   const rim=rr.length?`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div class="voce"><span style="color:var(--red);font-weight:700">Rimborsati · NON vanno segnati</span><span></span></div>${rr.map(({o})=>{const d=new Date(o.data);return `<div class="voce" style="opacity:.75"><span><s>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} · ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</s> <span class="tag rosso">Rimborsato</span></span><b><s>${eur(righeDi(o).reduce((b,r)=>b+Number(r.prezzo||16.99)*Number(r.qta||1),0))}</s></b></div>`}).join('')}<p class="mut" style="margin:4px 0 0;font-size:12px">Se uno di questi l'avevi già registrato sull'AdE, va stornato.</p></div>`:'';
   $('corrisp').innerHTML=(vv.length?righe+`<div class="voce" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Totale (${vv.length} vendite)</span><b>${eur(tot)}</b></div>`:'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>')+rim;
 }
@@ -799,7 +812,7 @@ function renderReport(){
   const zero=[...tutte].filter(x=>x&&!g[x]).sort((a,b)=>a.localeCompare(b,'it'));
   $('rkGraf').innerHTML=(eg.length?eg.map(([k,v],i)=>{const d=gd[k],mm=Object.entries(d.mod).sort((a,b)=>b[1]-a[1]);return `<details class="rw"><summary class="t"><span>${i+1}. ${esc(k)}</span><b>${v} <span class="mut" style="font-weight:400">· ${Math.round(v/tot*100)}%</span></b></summary><div class="bar"><i style="width:${v/maxg*100}%"></i></div><div class="mut" style="font-size:13px;margin-top:4px">${mm.map(([n,q])=>esc(n)+' '+q).join(' · ')}<br>Incasso ${eur(d.inc)}</div></details>`}).join(''):'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>')+(eg.length&&zero.length?`<p class="mut" style="margin:8px 0 0;font-size:13px"><b>Nessuna vendita nel periodo (${zero.length}):</b> ${zero.map(esc).join(', ')}</p>`:'');
   $('rkMod').innerHTML=rk(m);
-  renderCorrispettivi();
+  renderCorrispettivi();renderStorni();
 }
 
 
