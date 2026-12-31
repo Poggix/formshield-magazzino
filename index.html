@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261231195853">
+<meta name="fs-version" content="20261231200451">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -281,6 +281,12 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
     <div id="corrisp"></div>
   </div>
   <div class="box">
+    <h2>Documenti AdE</h2>
+    <p class="mut" style="margin:0">I documenti commerciali emessi sull'Agenzia delle Entrate, distinti per negozio. Tocca "Apri PDF" per vederlo, oppure "Carica PDF" se il file non è ancora nell'archivio.</p>
+    <div id="adeDocs"></div>
+    <input type="file" id="adePdf" accept="application/pdf" hidden>
+  </div>
+  <div class="box">
     <h2>Grafiche più vendute</h2>
     <div class="rank" id="rkGraf"></div>
   </div>
@@ -472,15 +478,16 @@ $('q').addEventListener('input',render);$('ord').addEventListener('change',rende
 
 async function carica(){
   try{
-    const [mod,mov,ord,par,sy,stp,tts]=await Promise.all([
+    const [mod,mov,ord,par,sy,stp,tts,ade]=await Promise.all([
       sb.from('fs_scorte').select('slug,nome,soglia,scorta,usate').order('posizione'),
       sb.from('fs_movimenti').select('id,modello,qta,tipo,nota,created_at').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(100),
       sb.from('fs_ordini').select('id,stato,righe,data,totale,pagato,commissioni,commissioni_det,stampato,stampato_il,tt_vendite,tt_costi,tt_netto,tt_liquidato,tt_det,cliente,spedizione,reso,annullo_motivo,annullo_da,annullo_il,tt_stato,spedire_entro,spedito_il,destinatario,ade_doc,ade_inviato_il,ade_stornato_il').order('data',{ascending:false}).limit(1000),
       sb.from('fs_parametri').select('key,value,etichetta'),
       sb.from('fs_sync').select('ultimo_sync,ultimo_esito,ultimo_errore,tt_ultimo,tt_esito').eq('id',1).maybeSingle(),
       sb.from('fs_stampate').select('id,ordine_id,modello,grafica,qta,created_at').order('created_at',{ascending:false}),
-      sb.from('fs_tt_scorte').select('modello,totale,disponibili,grafiche_disponibili,aggiornato')]);
-    S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.par=Object.fromEntries(ok(par).map(r=>[r.key,{v:Number(r.value),e:r.etichetta}]));S.sync=ok(sy);S.stamp=stp&&!stp.error?(stp.data||[]):[];S.tt=tts&&!tts.error?Object.fromEntries((tts.data||[]).map(r=>[r.modello,r])):{};if(S.mod.length)controllaNuovi();
+      sb.from('fs_tt_scorte').select('modello,totale,disponibili,grafiche_disponibili,aggiornato'),
+      sb.from('fs_ade_documenti').select('*').order('emesso_il',{ascending:false})]);
+    S.mod=ok(mod).map(m=>({...m,scorta:Number(m.scorta),usate:Number(m.usate),soglia:Number(m.soglia)}));S.mov=ok(mov);S.ord=ok(ord);S.par=Object.fromEntries(ok(par).map(r=>[r.key,{v:Number(r.value),e:r.etichetta}]));S.sync=ok(sy);S.stamp=stp&&!stp.error?(stp.data||[]):[];S.ade=ade&&!ade.error?(ade.data||[]):[];S.tt=tts&&!tts.error?Object.fromEntries((tts.data||[]).map(r=>[r.modello,r])):{};if(S.mod.length)controllaNuovi();
     if(!S.mod.length)$('stato').textContent='Account non autorizzato a vedere il magazzino.';
     else $('stato').textContent='Aggiornato '+new Date().toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
     render();
@@ -784,6 +791,25 @@ function ordiniPeriodo(){
   return S.ord.filter(o=>{const t=new Date(o.data).getTime();return o.stato==='valido'&&t>=da&&t<a});
 }
 
+// ---------- Archivio documenti AdE (PDF) ----------
+const COL_NEG={FormShield:'var(--red)',PokeChiacchere:'var(--okc)'};
+let adeDocSel=null;
+function renderAdeDocs(){
+  const l=S.ade||[];
+  $('adeDocs').innerHTML=l.length?l.map(d=>`<div class="voce" style="align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)"><span><span class="tag" style="border-color:${COL_NEG[d.negozio]||'var(--line)'};color:${COL_NEG[d.negozio]||'inherit'}">${esc(d.negozio)}</span> <b>${esc(d.numero)}</b><br><span class="mut" style="font-size:13px">${esc(new Date(d.emesso_il).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}))} · ${d.vendite} ${d.vendite===1?'vendita':'vendite'}</span></span><span style="display:flex;gap:8px;align-items:center"><b>${eur(d.totale)}</b>${d.pdf_path?`<button type="button" class="ghost" data-apri="${esc(d.pdf_path)}" style="min-height:36px;padding:0 10px">Apri PDF</button>`:`<button type="button" data-carica="${esc(d.numero)}" style="min-height:36px;padding:0 10px">Carica PDF</button>`}</span></div>`).join(''):'<p class="mut" style="margin:0">Nessun documento.</p>';
+}
+$('adeDocs').addEventListener('click',async e=>{
+  const a=e.target.closest('button[data-apri]'),c=e.target.closest('button[data-carica]');
+  if(a){const w=window.open('','_blank');try{const r=ok(await sb.storage.from('ade-documenti').createSignedUrl(a.dataset.apri,600));if(w)w.location=r.signedUrl;else location.href=r.signedUrl}catch(err){if(w)w.close();toast('PDF non disponibile')}}
+  if(c){adeDocSel=c.dataset.carica;$('adePdf').value='';$('adePdf').click()}
+});
+$('adePdf').addEventListener('change',async()=>{
+  const f=$('adePdf').files[0];if(!f||!adeDocSel)return;
+  try{const path=adeDocSel.replace('/','_')+'.pdf';
+    ok(await sb.storage.from('ade-documenti').upload(path,f,{contentType:'application/pdf',upsert:true}));
+    ok(await sb.from('fs_ade_documenti').update({pdf_path:path}).eq('numero',adeDocSel));
+    toast('PDF caricato');await carica()}catch(err){toast('Caricamento non riuscito')}
+});
 // ---------- Storni AdE: vendite già inviate all'AdE e poi rimborsate o annullate ----------
 function daStornare(){return S.ord.filter(o=>o.ade_inviato_il&&!o.ade_stornato_il&&(o.stato!=='valido'||isRimb(o)))}
 function renderStorni(){
@@ -807,7 +833,7 @@ function renderCorrispettivi(){
   const tutti=ordiniAde().map(o=>({o,e:econ(o)})).filter(x=>!x.e.campione).sort((a,b)=>String(a.o.data).localeCompare(String(b.o.data)));
   const vv=tutti.filter(x=>!x.e.rimb),rr=tutti.filter(x=>x.e.rimb);
   let tot=0;
-  const righe=vv.map(({o,e})=>{tot+=e.vendite;const d=new Date(o.data);return `<div class="voce"><span>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} <span class="mut">· ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</span>${o.ade_inviato_il?' <span class="tag">✓ AdE</span>':''}</span><b>${eur(e.vendite)}</b></div>`}).join('');
+  const righe=vv.map(({o,e})=>{tot+=e.vendite;const d=new Date(o.data);return `<div class="voce"><span>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} <span class="mut">· ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</span>${o.ade_inviato_il?` <span class="tag" title="${esc(o.ade_doc||'')}">✓ AdE ${esc(String(o.ade_doc||'').split('-').pop())}</span>`:''}</span><b>${eur(e.vendite)}</b></div>`}).join('');
   const rim=rr.length?`<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div class="voce"><span style="color:var(--red);font-weight:700">Rimborsati · NON vanno segnati</span><span></span></div>${rr.map(({o})=>{const d=new Date(o.data);return `<div class="voce" style="opacity:.75"><span><s>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} · ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</s> <span class="tag rosso">Rimborsato</span></span><b><s>${eur(righeDi(o).reduce((b,r)=>b+Number(r.prezzo||16.99)*Number(r.qta||1),0))}</s></b></div>`}).join('')}<p class="mut" style="margin:4px 0 0;font-size:12px">Se uno di questi l'avevi già registrato sull'AdE, va stornato.</p></div>`:'';
   const da=vv.filter(x=>!x.o.ade_inviato_il),gia=vv.filter(x=>x.o.ade_inviato_il);
   const tDa=da.reduce((b,x)=>b+x.e.vendite,0),tGia=gia.reduce((b,x)=>b+x.e.vendite,0);
@@ -838,7 +864,7 @@ function renderReport(){
   const zero=[...tutte].filter(x=>x&&!g[x]).sort((a,b)=>a.localeCompare(b,'it'));
   $('rkGraf').innerHTML=(eg.length?eg.map(([k,v],i)=>{const d=gd[k],mm=Object.entries(d.mod).sort((a,b)=>b[1]-a[1]);return `<details class="rw"><summary class="t"><span>${i+1}. ${esc(k)}</span><b>${v} <span class="mut" style="font-weight:400">· ${Math.round(v/tot*100)}%</span></b></summary><div class="bar"><i style="width:${v/maxg*100}%"></i></div><div class="mut" style="font-size:13px;margin-top:4px">${mm.map(([n,q])=>esc(n)+' '+q).join(' · ')}<br>Incasso ${eur(d.inc)}</div></details>`}).join(''):'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>')+(eg.length&&zero.length?`<p class="mut" style="margin:8px 0 0;font-size:13px"><b>Nessuna vendita nel periodo (${zero.length}):</b> ${zero.map(esc).join(', ')}</p>`:'');
   $('rkMod').innerHTML=rk(m);
-  renderCorrispettivi();renderStorni();
+  renderCorrispettivi();renderStorni();renderAdeDocs();
 }
 
 
