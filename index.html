@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Magazzino">
 <meta name="theme-color" content="#111111">
 <title>Magazzino FormShield</title>
-<meta name="fs-version" content="20261231195506">
+<meta name="fs-version" content="20261231195853">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-512.png">
 <link rel="icon" href="icon-512.png">
@@ -270,6 +270,14 @@ input,select{min-height:48px;padding:0 14px;border:1px solid var(--line);border-
   <div class="box">
     <h2>Corrispettivi, vendita per vendita</h2>
     <p class="mut" style="margin:0">Importo da segnare su AdE per ogni vendita: prezzo della cover, meno gli sconti fatti da te; gli sconti pagati da TikTok restano dentro, la spedizione no. Campioni gratuiti esclusi.</p>
+    <div class="seg" id="periodoAde" style="margin:8px 0 6px;flex-wrap:wrap">
+      <button type="button" data-p="dasegnare" aria-pressed="false">Da segnare</button>
+      <button type="button" data-p="oggi" aria-pressed="false">Oggi</button>
+      <button type="button" data-p="mese" aria-pressed="false">Questo mese</button>
+      <button type="button" data-p="mesescorso" aria-pressed="false">Mese scorso</button>
+      <button type="button" data-p="anno" aria-pressed="false">Quest'anno</button>
+      <button type="button" data-p="tutto" aria-pressed="true">Tutto</button>
+    </div>
     <div id="corrisp"></div>
   </div>
   <div class="box">
@@ -784,8 +792,19 @@ function renderStorni(){
 }
 $('stornoList').addEventListener('click',async e=>{const b=e.target.closest('button[data-storno]');if(!b)return;
   try{ok(await sb.from('fs_ordini').update({ade_stornato_il:new Date().toISOString()}).eq('id',b.dataset.storno));toast('Segnato come stornato');await carica()}catch(err){toast('Non salvato')}});
+// Filtro temporale della scheda AdE, indipendente dal periodo del Report
+let periodoAde='tutto';
+function ordiniAde(){
+  const p=pezziRoma(Date.now());let da=0,a=Infinity;
+  if(periodoAde==='oggi')da=oggiRoma();
+  else if(periodoAde==='mese')da=mezzRoma(p.year,p.month,1);
+  else if(periodoAde==='mesescorso'){a=mezzRoma(p.year,p.month,1);da=p.month===1?mezzRoma(p.year-1,12,1):mezzRoma(p.year,p.month-1,1)}
+  else if(periodoAde==='anno')da=mezzRoma(p.year,1,1);
+  return S.ord.filter(o=>{const t=new Date(o.data).getTime();return o.stato==='valido'&&t>=da&&t<a&&(periodoAde!=='dasegnare'||!o.ade_inviato_il)});
+}
+$('periodoAde').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b)return;periodoAde=b.dataset.p;document.querySelectorAll('#periodoAde button').forEach(x=>x.setAttribute('aria-pressed',x===b?'true':'false'));renderCorrispettivi()});
 function renderCorrispettivi(){
-  const tutti=ordiniPeriodo().map(o=>({o,e:econ(o)})).filter(x=>!x.e.campione).sort((a,b)=>String(a.o.data).localeCompare(String(b.o.data)));
+  const tutti=ordiniAde().map(o=>({o,e:econ(o)})).filter(x=>!x.e.campione).sort((a,b)=>String(a.o.data).localeCompare(String(b.o.data)));
   const vv=tutti.filter(x=>!x.e.rimb),rr=tutti.filter(x=>x.e.rimb);
   let tot=0;
   const righe=vv.map(({o,e})=>{tot+=e.vendite;const d=new Date(o.data);return `<div class="voce"><span>${esc(d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit'}))} ${esc(d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'}))} <span class="mut">· ${esc(righeDi(o).map(r=>nome(r.modello)).join(', '))}</span>${o.ade_inviato_il?' <span class="tag">✓ AdE</span>':''}</span><b>${eur(e.vendite)}</b></div>`}).join('');
@@ -793,9 +812,11 @@ function renderCorrispettivi(){
   const da=vv.filter(x=>!x.o.ade_inviato_il),gia=vv.filter(x=>x.o.ade_inviato_il);
   const tDa=da.reduce((b,x)=>b+x.e.vendite,0),tGia=gia.reduce((b,x)=>b+x.e.vendite,0);
   const stato=`<div class="voce" style="padding:8px 10px;border-radius:10px;margin-bottom:6px;background:${da.length?'color-mix(in srgb,var(--red) 14%,transparent)':'color-mix(in srgb,var(--okc) 14%,transparent)'}"><span style="font-weight:700;color:${da.length?'var(--red)':'var(--okc)'}">${da.length?`Da segnare sull'AdE: ${da.length} ${da.length===1?'vendita':'vendite'}`:'✓ Tutto già segnato sull\'AdE'}</span><b>${da.length?eur(tDa):''}</b></div>`;
-  const NP={oggi:'oggi',ieri:'ieri','7':'ultimi 7 giorni','30':'ultimi 30 giorni',tutto:'tutte le vendite',date:'date scelte da te'};
-  const per=`<p class="mut" style="margin:0 0 6px;font-size:13px">Periodo mostrato: <b>${NP[periodo]||periodo}</b>${periodo!=='tutto'?' · per vederle tutte scegli «Tutto» in cima al Report':''}</p>`;
-  $('corrisp').innerHTML=per+(vv.length?stato+righe+`<div class="voce" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Totale vendite del periodo (${vv.length})</span><b>${eur(tot)}</b></div>`+(gia.length?`<div class="voce mut" style="font-size:13px"><span>di cui già segnate sull'AdE (${gia.length})</span><span>${eur(tGia)}</span></div>`:''):'<p class="mut" style="margin:0">Nessuna vendita nel periodo.</p>')+rim;
+  // lo stato "da segnare" guarda sempre tutte le vendite, qualunque filtro sia scelto
+  const tuttiDa=S.ord.filter(o=>o.stato==='valido'&&!o.ade_inviato_il).map(o=>({o,e:econ(o)})).filter(x=>!x.e.campione&&!x.e.rimb);
+  const nDa=tuttiDa.length,tDaAll=tuttiDa.reduce((b,x)=>b+x.e.vendite,0);
+  const statoAll=`<div class="voce" style="padding:8px 10px;border-radius:10px;margin-bottom:6px;background:${nDa?'color-mix(in srgb,var(--red) 14%,transparent)':'color-mix(in srgb,var(--okc) 14%,transparent)'}"><span style="font-weight:700;color:${nDa?'var(--red)':'var(--okc)'}">${nDa?`Da segnare sull'AdE: ${nDa} ${nDa===1?'vendita':'vendite'}`:'✓ Tutto già segnato sull\'AdE'}</span><b>${nDa?eur(tDaAll):''}</b></div>`;
+  $('corrisp').innerHTML=statoAll+(vv.length?righe+`<div class="voce" style="border-top:1px solid var(--line);margin-top:4px;padding-top:6px"><span>Totale (${vv.length} ${vv.length===1?'vendita':'vendite'})</span><b>${eur(tot)}</b></div>`+(gia.length?`<div class="voce mut" style="font-size:13px"><span>di cui già segnate sull'AdE (${gia.length})</span><span>${eur(tGia)}</span></div>`:''):'<p class="mut" style="margin:0">Nessuna vendita in questo filtro.</p>')+rim;
 }
 const nomeGraf=x=>String(x||'').replace(/\s*\|.*$/,'').replace(/^(FormShield\s+)?(Cover\s+)?/i,'').trim();
 function renderReport(){
